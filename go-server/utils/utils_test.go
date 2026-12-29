@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -119,4 +120,43 @@ func TestLoggerLevelsAndFormat(t *testing.T) {
 		t.Fatalf("expected debug to be false after env warn")
 	}
 	os.Unsetenv("LOG_LEVEL")
+}
+
+// The level is resolved in init(), so each case needs a process of its own.
+func TestLogLevelIsReadFromEnvAtStartup(t *testing.T) {
+	if os.Getenv("LOG_LEVEL_TEST_CHILD") == "1" {
+		LogDebug("debug msg")
+		LogInfo("info msg")
+		LogWarning("warning msg")
+		LogError("error msg")
+		return
+	}
+
+	for _, tc := range []struct {
+		level string
+		want  []string
+	}{
+		{"", []string{"info", "warning", "error"}},
+		{"debug", []string{"debug", "info", "warning", "error"}},
+		{"warning", []string{"warning", "error"}},
+		{"error", []string{"error"}},
+	} {
+		t.Run("level="+tc.level, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestLogLevelIsReadFromEnvAtStartup$")
+			cmd.Env = append(os.Environ(), "LOG_LEVEL_TEST_CHILD=1", "LOG_LEVEL="+tc.level)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("child process failed: %v\n%s", err, out)
+			}
+			var got []string
+			for _, level := range []string{"debug", "info", "warning", "error"} {
+				if strings.Contains(string(out), level+" msg") {
+					got = append(got, level)
+				}
+			}
+			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Fatalf("logged %v, want %v", got, tc.want)
+			}
+		})
+	}
 }
