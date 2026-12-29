@@ -212,6 +212,12 @@ export function ReportDetails({
     return null
   }, [reportData])
 
+  // When the scanner wrote the report. `updated_at` only says when this server read it.
+  const scannedAt = useMemo(() => {
+    const value = reportData && typeof reportData === "object" ? reportData.updateTimestamp : null
+    return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null
+  }, [reportData])
+
   const imageRef = useMemo(() => {
     if (!hasVulnerabilitiesType || !artifact) return null
     const parts: string[] = []
@@ -330,6 +336,7 @@ export function ReportDetails({
                 imageRef={imageRef}
                 artifact={artifact}
                 scanner={scanner}
+                scannedAt={scannedAt}
                 hasVulnerabilitiesType={hasVulnerabilitiesType}
                 isSingleClusterMode={isSingleClusterMode}
               />

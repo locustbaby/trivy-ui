@@ -34,6 +34,7 @@ interface ReportInfoCardProps {
   imageRef: string | null
   artifact: JsonObject | null
   scanner: JsonObject | null
+  scannedAt: string | null
   hasVulnerabilitiesType: boolean
   isSingleClusterMode?: boolean
 }
@@ -43,6 +44,7 @@ export function ReportInfoCard({
   imageRef,
   artifact,
   scanner,
+  scannedAt,
   hasVulnerabilitiesType,
   isSingleClusterMode = false,
 }: ReportInfoCardProps) {
@@ -79,10 +81,10 @@ export function ReportInfoCard({
             <CopyableField value={report.namespace} fieldId="namespace" copiedField={copiedField} onCopy={copyToClipboard} />
           </div>
         )}
-        {report.updated_at && (
+        {(scannedAt || report.updated_at) && (
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">Updated:</span>
-            <span>{new Date(report.updated_at).toLocaleString()}</span>
+            <span className="text-xs text-muted-foreground">{scannedAt ? "Scanned:" : "Updated:"}</span>
+            <span>{new Date(scannedAt || report.updated_at || "").toLocaleString()}</span>
           </div>
         )}
         {hasVulnerabilitiesType && scanner && typeof scanner.name === "string" && (
