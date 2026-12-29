@@ -198,9 +198,10 @@ export function ReportDetails({
     return []
   }, [reportData])
 
-  const hasVulnerabilitiesType = useMemo(() => {
-    return vulnerabilities.length > 0
-  }, [vulnerabilities])
+  // An empty list still means "scanned, nothing found"; other report types have no list at all.
+  const hasVulnerabilityList = useMemo(() => {
+    return Boolean(reportData && typeof reportData === "object" && Array.isArray(reportData.vulnerabilities))
+  }, [reportData])
 
   const registry = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return null
@@ -219,7 +220,7 @@ export function ReportDetails({
   }, [reportData])
 
   const imageRef = useMemo(() => {
-    if (!hasVulnerabilitiesType || !artifact) return null
+    if (!artifact) return null
     const parts: string[] = []
     if (registry) {
       parts.push(registry)
@@ -227,11 +228,11 @@ export function ReportDetails({
     if (typeof artifact.repository === "string") {
       parts.push(artifact.repository)
     }
-    if (parts.length > 0 && typeof artifact.tag === "string") {
+    if (parts.length > 0 && typeof artifact.tag === "string" && artifact.tag) {
       return `${parts.join("/")}:${artifact.tag}`
     }
     return parts.length > 0 ? parts.join("/") : null
-  }, [hasVulnerabilitiesType, artifact, registry])
+  }, [artifact, registry])
 
   const checks = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return []
@@ -337,13 +338,12 @@ export function ReportDetails({
                 artifact={artifact}
                 scanner={scanner}
                 scannedAt={scannedAt}
-                hasVulnerabilitiesType={hasVulnerabilitiesType}
                 isSingleClusterMode={isSingleClusterMode}
               />
 
               {summary && <SummaryCard summary={summary} />}
 
-              {hasVulnerabilitiesType && (
+              {hasVulnerabilityList && (
                 <VulnerabilitySection vulnerabilities={vulnerabilities} />
               )}
 
