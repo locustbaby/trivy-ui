@@ -27,7 +27,7 @@ var levelOrder = map[LogLevel]int{
 var currentLevel LogLevel
 
 func init() {
-	SetLogLevel(LevelDebug)
+	parseFromEnv()
 }
 
 // SetLogLevel configures the global threshold. init() resolves it from

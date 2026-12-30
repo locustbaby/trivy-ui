@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo } from "react"
+import { Suspense, useEffect, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
+import { lazyWithReload } from "../lib/lazyWithReload"
 import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
 import { CustomErrorPage } from "./CustomErrorPage"
@@ -11,13 +12,13 @@ import { Sidebar } from "./Sidebar"
 import { UserMenu } from "./UserMenu"
 import { ErrorState, LoadingState } from "./ui/state"
 
-const ReportDetails = lazy(() =>
+const ReportDetails = lazyWithReload(() =>
   import("./ReportDetails").then((module) => ({ default: module.ReportDetails })),
 )
-const OverviewDashboard = lazy(() =>
+const OverviewDashboard = lazyWithReload(() =>
   import("./OverviewDashboard").then((module) => ({ default: module.OverviewDashboard })),
 )
-const GlobalHub = lazy(() =>
+const GlobalHub = lazyWithReload(() =>
   import("./GlobalHub").then((module) => ({ default: module.GlobalHub })),
 )
 
