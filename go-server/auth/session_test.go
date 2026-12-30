@@ -18,7 +18,7 @@ func TestSessionRoundTripAndTamper(t *testing.T) {
 	}
 	request := httptest.NewRequest("GET", "/", nil)
 	request.AddCookie(response.Result().Cookies()[0])
-	if session, err := manager.Read(request); err != nil || session.Subject != "alice" {
+	if session, err := manager.Read(request); err != nil || session.Principal.Subject != "alice" {
 		t.Fatalf("Read() = %#v, %v", session, err)
 	}
 	tampered := httptest.NewRequest("GET", "/", nil)

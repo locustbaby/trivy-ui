@@ -106,6 +106,7 @@ jobs:
           helm lint charts/trivy-ui
           helm template trivy-ui charts/trivy-ui --set auth.mode=none >/tmp/trivy-ui-none.yaml
           helm template trivy-ui charts/trivy-ui --set auth.mode=local --set auth.local.existingSecret=trivy-ui-auth --set-string env.CORS_ALLOWED_ORIGINS=https://ui.example.com >/tmp/trivy-ui-local.yaml
+          helm template trivy-ui charts/trivy-ui --set auth.mode=oidc --set auth.oidc.issuerURL=https://idp.example.com --set auth.oidc.clientID=trivy-ui --set auth.oidc.redirectURL=https://ui.example.com/api/v1/auth/oidc/callback --set-string 'auth.policy=g\, *\, role:viewer' >/tmp/trivy-ui-oidc.yaml
           helm template trivy-ui charts/trivy-ui --set cache.enabled=false >/tmp/trivy-ui-cache-disabled.yaml
           helm template trivy-ui charts/trivy-ui --set cache.mountPath=/var/lib/trivy-ui >/tmp/trivy-ui-cache-custom.yaml
           helm template trivy-ui charts/trivy-ui --set rbac.create=false >/tmp/trivy-ui-rbac-disabled.yaml
@@ -114,6 +115,8 @@ jobs:
           grep -A3 '^kind: ClusterRole$' /tmp/trivy-ui-none.yaml | grep -q '^  name: trivy-ui$'
           grep -A3 '^kind: ClusterRoleBinding$' /tmp/trivy-ui-none.yaml | grep -q '^  name: trivy-ui$'
           grep -A1 'name: AUTH_MODE' /tmp/trivy-ui-local.yaml | grep -q 'value: "local"'
+          grep -q 'g, \*, role:viewer' /tmp/trivy-ui-oidc.yaml
+          grep -A1 'name: AUTH_POLICY_PATH' /tmp/trivy-ui-oidc.yaml | grep -q 'value: /etc/trivy-ui/policy/policy.csv'
           grep -A1 'name: CORS_ALLOWED_ORIGINS' /tmp/trivy-ui-local.yaml | grep -q 'value: "https://ui.example.com"'
           grep -A1 'name: DATA_PATH' /tmp/trivy-ui-cache-disabled.yaml | grep -q 'value: "/tmp/trivy-ui-data"'
           grep -q 'name: runtime-data' /tmp/trivy-ui-cache-disabled.yaml

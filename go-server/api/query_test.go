@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -388,7 +387,7 @@ func TestGetTrendsForScope_HidesCountsOfUnreadableTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, scope, err := service.Resolve(context.Background(), "bob")
+	scope, err := service.ScopesFor(auth.Principal{Username: "bob"})
 	if err != nil {
 		t.Fatal(err)
 	}

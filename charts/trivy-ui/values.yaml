@@ -107,12 +107,31 @@ customErrorPage:
 
 # Application authentication. The default preserves the existing open dashboard.
 auth:
-  mode: none # none | local
+  mode: none # none | local | oidc
+  # Access rules in CSV, required for oidc and optional for local. Syntax:
+  # docs/user-guide/02-authentication-and-access-control.md#access-policy
+  policy: ""
+  # policy: |
+  #   p, role:viewer, *, *, *, allow
+  #   p, role:viewer, *, *, exposedsecretreports, deny
+  #   g, group:developers, role:viewer
   local:
     backend: file
     existingSecret: "trivy-ui-auth"
     configKey: auth.yaml
     sessionSecretKey: session-secret
+  oidc:
+    issuerURL: ""
+    clientID: ""
+    # Register this URL at the identity provider:
+    # https://<host>/api/v1/auth/oidc/callback
+    redirectURL: ""
+    existingSecret: "trivy-ui-oidc"
+    clientSecretKey: client-secret
+    sessionSecretKey: session-secret
+    scopes: [openid, email, profile]
+    usernameClaim: email
+    groupsClaim: groups
   session:
     duration: 12h
     cookieSecure: true

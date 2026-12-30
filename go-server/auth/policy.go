@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -246,7 +245,7 @@ func (p *Policy) KnownGroups(groups []string) []string {
 
 // ScopesFor merges the rules of the user, their groups and all inherited roles
 // before they are evaluated, so that a deny from any of them wins.
-func (p *Policy) ScopesFor(_ context.Context, principal Principal) (ScopeSnapshot, error) {
+func (p *Policy) ScopesFor(principal Principal) (ScopeSnapshot, error) {
 	subjects := []string{everyoneSubject, userSubjectPrefix + principal.Username}
 	for _, group := range principal.Groups {
 		subjects = append(subjects, groupSubjectPrefix+group)

@@ -1,14 +1,4 @@
-{{- if not (has .Values.auth.mode (list "none" "local")) }}
-{{- fail "auth.mode must be one of: none, local" }}
-{{- end }}
-{{- if eq .Values.auth.mode "local" }}
-{{- if ne .Values.auth.local.backend "file" }}
-{{- fail "auth.local.backend must be file" }}
-{{- end }}
-{{- if or (empty .Values.auth.local.existingSecret) (empty .Values.auth.local.configKey) (empty .Values.auth.local.sessionSecretKey) }}
-{{- fail "auth.local.existingSecret, auth.local.configKey and auth.local.sessionSecretKey are required when auth.mode=local" }}
-{{- end }}
-{{- end }}
+{{- include "trivy-ui.validateAuth" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,28 +12,9 @@ spec:
       {{- include "trivy-ui.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
+      {{- with include "trivy-ui.podAnnotations" . }}
       annotations:
-        {{- toYaml . | nindent 8 }}
-        {{- if eq $.Values.auth.mode "local" }}
-        checksum/trivy-ui-auth: {{ include "trivy-ui.authSecretChecksum" $ }}
-        {{- end }}
-        {{- if and $.Values.kubeconfigs.enabled $.Values.kubeconfigs.secretName }}
-        checksum/trivy-ui-kubeconfigs: {{ include "trivy-ui.kubeconfigSecretChecksum" $ }}
-        {{- end }}
-      {{- else }}
-      {{- if eq .Values.auth.mode "local" }}
-      annotations:
-        checksum/trivy-ui-auth: {{ include "trivy-ui.authSecretChecksum" . }}
-        {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
-        checksum/trivy-ui-kubeconfigs: {{ include "trivy-ui.kubeconfigSecretChecksum" . }}
-        {{- end }}
-      {{- else }}
-      {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
-      annotations:
-        checksum/trivy-ui-kubeconfigs: {{ include "trivy-ui.kubeconfigSecretChecksum" . }}
-      {{- end }}
-      {{- end }}
+        {{- . | nindent 8 }}
       {{- end }}
       labels:
         {{- include "trivy-ui.selectorLabels" . | nindent 8 }}
@@ -113,6 +84,36 @@ spec:
                   name: {{ .Values.auth.local.existingSecret }}
                   key: {{ .Values.auth.local.sessionSecretKey }}
             {{- end }}
+            {{- if eq .Values.auth.mode "oidc" }}
+            {{- with .Values.auth.oidc }}
+            - name: AUTH_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret }}
+                  key: {{ .sessionSecretKey }}
+            - name: AUTH_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret }}
+                  key: {{ .clientSecretKey }}
+            - name: AUTH_OIDC_ISSUER_URL
+              value: {{ .issuerURL | quote }}
+            - name: AUTH_OIDC_CLIENT_ID
+              value: {{ .clientID | quote }}
+            - name: AUTH_OIDC_REDIRECT_URL
+              value: {{ .redirectURL | quote }}
+            - name: AUTH_OIDC_SCOPES
+              value: {{ join " " .scopes | quote }}
+            - name: AUTH_OIDC_USERNAME_CLAIM
+              value: {{ .usernameClaim | quote }}
+            - name: AUTH_OIDC_GROUPS_CLAIM
+              value: {{ .groupsClaim | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if include "trivy-ui.hasAuthPolicy" . }}
+            - name: AUTH_POLICY_PATH
+              value: /etc/trivy-ui/policy/policy.csv
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -141,6 +142,11 @@ spec:
               mountPath: /etc/trivy-ui/auth
               readOnly: true
             {{- end }}
+            {{- if include "trivy-ui.hasAuthPolicy" . }}
+            - name: auth-policy
+              mountPath: /etc/trivy-ui/policy
+              readOnly: true
+            {{- end }}
             {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
             - name: kubeconfigs
               mountPath: /kubeconfigs
@@ -158,6 +164,11 @@ spec:
         - name: auth
           secret:
             secretName: {{ .Values.auth.local.existingSecret }}
+        {{- end }}
+        {{- if include "trivy-ui.hasAuthPolicy" . }}
+        - name: auth-policy
+          configMap:
+            name: {{ include "trivy-ui.fullname" . }}-auth-policy
         {{- end }}
         {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
         - name: kubeconfigs

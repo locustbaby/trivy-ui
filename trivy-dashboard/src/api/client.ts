@@ -164,7 +164,7 @@ async function fetchApi<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export interface AuthMe {
   enabled: boolean
-  mode: "none" | "local"
+  mode: "none" | "local" | "oidc"
   authenticated: boolean
   provider?: string
   methods?: string[]
@@ -202,6 +202,8 @@ export const api = {
   },
 
   login: (username: string, password: string) => sendAuth<{ username: string }>("/api/v1/auth/login", { username, password }),
+
+  oidcLoginUrl: (returnTo: string) => `${API_BASE_URL}/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`,
 
   logout: () => sendAuth<void>("/api/v1/auth/logout"),
 

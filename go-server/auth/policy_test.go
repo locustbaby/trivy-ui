@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"context"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -24,7 +23,7 @@ func mustPolicy(t testing.TB, text string) *Policy {
 
 func accessFor(t testing.TB, policy *Policy, username string, groups ...string) AccessSnapshot {
 	t.Helper()
-	scope, err := policy.ScopesFor(context.Background(), Principal{Username: username, Groups: groups})
+	scope, err := policy.ScopesFor(Principal{Username: username, Groups: groups})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,7 +29,7 @@ func TestFileStoreUserAndGroupScopeUnion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope, err := policy.ScopesFor(context.Background(), principal)
+	scope, err := policy.ScopesFor(principal)
 	if err != nil {
 		t.Fatal(err)
 	}
