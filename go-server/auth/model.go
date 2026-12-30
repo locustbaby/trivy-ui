@@ -22,6 +22,8 @@ type Principal struct {
 	Subject  string
 	Username string
 	Groups   []string
+
+	isToken bool
 }
 
 type ScopeRule struct {

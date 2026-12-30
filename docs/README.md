@@ -9,6 +9,7 @@
 - [Dashboard features and navigation](user-guide/05-dashboard-features-and-navigation.md)
 - [Operations and troubleshooting](user-guide/04-operations-and-troubleshooting.md)
 - [API reference and error codes](user-guide/06-api-reference.md)
+- [Connect an AI agent (MCP)](user-guide/07-mcp.md)
 
 
 

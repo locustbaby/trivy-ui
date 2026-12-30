@@ -42,6 +42,7 @@ const (
 	userSubjectPrefix  = "user:"
 	groupSubjectPrefix = "group:"
 	roleSubjectPrefix  = "role:"
+	tokenSubjectPrefix = "token:"
 	everyoneSubject    = "*"
 )
 
@@ -173,7 +174,7 @@ func validateSubject(subject string) error {
 	if subject == everyoneSubject {
 		return nil
 	}
-	for _, prefix := range []string{userSubjectPrefix, groupSubjectPrefix, roleSubjectPrefix} {
+	for _, prefix := range []string{userSubjectPrefix, groupSubjectPrefix, roleSubjectPrefix, tokenSubjectPrefix} {
 		name, ok := strings.CutPrefix(subject, prefix)
 		if !ok || name == "" {
 			continue
@@ -183,7 +184,7 @@ func validateSubject(subject string) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("invalid subject %q; use \"user:<name>\", \"group:<name>\", \"role:<name>\" or \"*\" for every signed-in user", subject)
+	return fmt.Errorf("invalid subject %q; use \"user:<name>\", \"group:<name>\", \"role:<name>\", \"token:<name>\" or \"*\" for every signed-in user and token", subject)
 }
 
 func scopePermissions(subject string, rules []ScopeRule) []permission {
@@ -247,7 +248,11 @@ func (p *Policy) KnownGroups(groups []string) []string {
 // ScopesFor merges the rules of the user, their groups and all inherited roles
 // before they are evaluated, so that a deny from any of them wins.
 func (p *Policy) ScopesFor(principal Principal) (ScopeSnapshot, error) {
-	subjects := []string{everyoneSubject, userSubjectPrefix + principal.Username}
+	subject := userSubjectPrefix + principal.Username
+	if principal.isToken {
+		subject = principal.Subject
+	}
+	subjects := []string{everyoneSubject, subject}
 	for _, group := range principal.Groups {
 		subjects = append(subjects, groupSubjectPrefix+group)
 	}

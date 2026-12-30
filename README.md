@@ -121,6 +121,7 @@ Full operational, configuration, and developer guides are available in the [User
 | 🛠️ [**04. Operations & Troubleshooting**](docs/user-guide/04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, cluster permissions, and production health checks |
 | 📊 [**05. Dashboard Features & Navigation**](docs/user-guide/05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |
 | 🔌 [**06. API Reference & Error Codes**](docs/user-guide/06-api-reference.md) | REST API endpoints, query filters, JSON error schema, and cURL examples |
+| 🤖 [**07. Connect an AI Agent (MCP)**](docs/user-guide/07-mcp.md) | Read-only MCP endpoint, single sign-on or static tokens, access policy and tools |
 | 📦 [**Helm Chart Reference**](charts/trivy-ui/README.md) | Complete list of Helm values and configurable deployment options |
 
 ---

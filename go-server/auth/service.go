@@ -22,6 +22,9 @@ type Service struct {
 	oidc     *OIDCClient
 	policy   *Policy
 	session  *CookieSessionManager
+	mcp      *mcpAuth
+
+	mcpEnabled bool
 }
 
 type Config struct {
@@ -34,6 +37,7 @@ type Config struct {
 	CookieSecure    bool
 	CookieSameSite  string
 	OIDC            OIDCConfig
+	MCP             MCPConfig
 }
 
 func ConfigFromEnv() (Config, error) {
@@ -44,6 +48,10 @@ func ConfigFromEnv() (Config, error) {
 	secure, err := strconv.ParseBool(getEnv("AUTH_COOKIE_SECURE", "true"))
 	if err != nil {
 		return Config{}, fmt.Errorf("parse AUTH_COOKIE_SECURE: %w", err)
+	}
+	mcpEnabled, err := strconv.ParseBool(getEnv("MCP_ENABLED", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("parse MCP_ENABLED: %w", err)
 	}
 	return Config{
 		Mode:            getEnv("AUTH_MODE", ModeNone),
@@ -63,6 +71,12 @@ func ConfigFromEnv() (Config, error) {
 			UsernameClaim: getEnv("AUTH_OIDC_USERNAME_CLAIM", "email"),
 			GroupsClaim:   getEnv("AUTH_OIDC_GROUPS_CLAIM", "groups"),
 		},
+		MCP: MCPConfig{
+			Enabled:      mcpEnabled,
+			OIDCAudience: os.Getenv("MCP_OIDC_AUDIENCE"),
+			OIDCScopes:   strings.Fields(os.Getenv("MCP_OIDC_SCOPES")),
+			TokensPath:   os.Getenv("MCP_TOKENS_PATH"),
+		},
 	}, nil
 }
 
@@ -70,7 +84,10 @@ func NewService(cfg Config) (*Service, error) {
 	mode := strings.ToLower(strings.TrimSpace(cfg.Mode))
 	switch mode {
 	case ModeNone:
-		return &Service{mode: ModeNone}, nil
+		if cfg.MCP.Enabled && cfg.MCP.TokensPath != "" {
+			return nil, fmt.Errorf("MCP_TOKENS_PATH needs AUTH_MODE local or oidc: without authentication every report is public")
+		}
+		return &Service{mode: ModeNone, mcpEnabled: cfg.MCP.Enabled}, nil
 	case ModeLocal, ModeOIDC:
 	default:
 		return nil, fmt.Errorf("unsupported auth mode %q", cfg.Mode)
@@ -79,7 +96,7 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	service := &Service{mode: mode, session: session}
+	service := &Service{mode: mode, session: session, mcpEnabled: cfg.MCP.Enabled}
 
 	var rules policyRules
 	if mode == ModeLocal {
@@ -112,10 +129,17 @@ func NewService(cfg Config) (*Service, error) {
 	if service.policy, err = newPolicy(rules); err != nil {
 		return nil, err
 	}
+	if cfg.MCP.Enabled {
+		if service.mcp, err = newMCPAuth(cfg, service.oidc); err != nil {
+			return nil, err
+		}
+	}
 	return service, nil
 }
 
 func (s *Service) Mode() string { return s.mode }
+
+func (s *Service) MCPEnabled() bool { return s.mcpEnabled }
 
 func (s *Service) IsEnabled() bool { return s.mode != ModeNone }
 
