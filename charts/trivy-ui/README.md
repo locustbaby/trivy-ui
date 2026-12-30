@@ -343,7 +343,7 @@ tolerations:
 | `auth.oidc.existingSecret` | Secret with the client secret and session secret | `trivy-ui-oidc` |
 | `auth.oidc.scopes` | Requested scopes | `[openid, email, profile]` |
 | `auth.oidc.usernameClaim` | Claim that holds the user name | `email` |
-| `auth.oidc.groupsClaim` | Claim that holds the groups | `groups` |
+| `auth.oidc.groupsClaim` | Claim that holds the groups; `a.b` reads a nested claim | `groups` |
 | `auth.session.cookieSameSite` | Session cookie policy (`lax`, `strict`, `none`); empty derives `none` for explicit CORS origins | `""` |
 | `kubeconfigs.create` | Create kubeconfig secret | `true` |
 | `kubeconfigs.enabled` | Mount the kubeconfig secret | `true` |
