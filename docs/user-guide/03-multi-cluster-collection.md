@@ -62,21 +62,10 @@ clusterSources:
 
 Then use `cluster: prod` in user scopes.
 
-## Multi-cluster Web UI experience
+## Several clusters in the web UI
 
-When more than one cluster is initialized, the Trivy UI Dashboard activates full multi-cluster capabilities:
+![All clusters](../images/user-guide/fleet-hub.png)
 
-### 1. Fleet Hub (Cross-Cluster Overview)
-
-![Fleet Hub](../images/user-guide/fleet-hub.png)
-
-When no specific cluster is selected in the URL (root navigation), the Dashboard displays **Fleet Hub**:
-- **Global Vulnerability Trends**: 30-day cross-cluster critical and high severity timeline.
-- **Cluster Directory Cards**: Visual cards for every cluster displaying its sync state (`Fully Synced`), total critical and high counts, and a mini-sparkline trend.
-- **Direct Drill-down**: Clicking any cluster card instantly switches the view to that cluster's dashboard.
-
-
-### 2. Sidebar Cluster Switcher
-A persistent dropdown at the top of the sidebar enables switching between:
-- `🌐 All Clusters` (returns to Fleet Hub)
-- Individual clusters (e.g. `prod`, `staging`, `dev`)
+With more than one cluster, the start page shows all of them together: findings by severity, the 30-day trend, and the
+clusters in order of risk with the state of their data. Select a cluster to open it. The menu at the top of the sidebar
+switches between clusters and leads back to **All clusters**.

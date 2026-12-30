@@ -2,7 +2,12 @@ import { useState, useEffect } from "react"
 import type { FormEvent } from "react"
 import { Shield, Loader2, Eye, EyeOff } from "lucide-react"
 import { api, ApiError } from "../api/client"
+import { Alert, AlertDescription } from "./ui/alert"
 import { Button } from "./ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
+import { Checkbox } from "./ui/checkbox"
+import { Input } from "./ui/input"
+import { Label } from "./ui/label"
 import { ConfigErrorPage, CustomErrorPageContent } from "./CustomErrorPage"
 import { useCustomErrorPage } from "../lib/customErrorPage"
 
@@ -95,7 +100,6 @@ export function LoginPage({ methods, onLogin }: LoginPageProps) {
           <Button
             variant="outline"
             size="sm"
-            className="bg-card shadow-lg"
             onClick={() => {
               setError(undefined)
               setErrorStatus(undefined)
@@ -109,102 +113,92 @@ export function LoginPage({ methods, onLogin }: LoginPageProps) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-muted/50 p-6">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-sm space-y-5 rounded-2xl border bg-card p-8 shadow-xl"
-        method="post"
-        action="#"
-      >
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Shield className="h-12 w-12 text-primary" />
-          <div>
-            <h1 className="text-2xl font-semibold">Trivy Dashboard</h1>
-            <p className="text-sm text-muted-foreground">Sign in to continue</p>
-          </div>
-        </div>
-        {acceptsPassword && (
-          <>
-            <div className="space-y-2">
-              <label htmlFor="username" className="block text-sm font-medium">
-                Username
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                className="h-10 w-full rounded-md border bg-background px-3 font-normal outline-none focus:ring-2 focus:ring-ring"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                autoComplete="username"
-                required
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck="false"
-              />
-            </div>
-            <div className="space-y-2">
-              <label htmlFor="password" className="block text-sm font-medium">
-                Password
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  className="h-10 w-full rounded-md border bg-background pl-3 pr-10 font-normal outline-none focus:ring-2 focus:ring-ring"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="absolute right-3 text-muted-foreground hover:text-foreground focus:outline-none"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  title={showPassword ? "Hide password" : "Show password"}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex cursor-pointer select-none items-center gap-2 text-muted-foreground hover:text-foreground">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border border-primary text-primary focus:ring-2 focus:ring-ring"
-                  checked={rememberUsername}
-                  onChange={(e) => setRememberUsername(e.target.checked)}
-                />
-                Remember username
-              </label>
-            </div>
-          </>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {acceptsPassword && (
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Sign in
-          </Button>
-        )}
-        {methods.includes("oidc") && (
-          <Button
-            type="button"
-            variant={acceptsPassword ? "outline" : "default"}
-            className="w-full"
-            onClick={() => window.location.assign(api.oidcLoginUrl(sso.returnTo))}
-          >
-            Sign in with SSO
-          </Button>
-        )}
-      </form>
-    </div>
+    <main className="flex min-h-svh items-center justify-center bg-muted p-6">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="items-center text-center">
+          <Shield className="h-8 w-8 text-primary" />
+          <CardTitle>
+            <h1 className="text-xl">Trivy UI</h1>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={submit} className="grid gap-4" method="post" action="#">
+            {acceptsPassword && (
+              <>
+                <div className="grid gap-2">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    name="username"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    autoComplete="username"
+                    required
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck="false"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="password">Password</Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      className="pr-9"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-0 top-0 text-muted-foreground"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="remember"
+                    checked={rememberUsername}
+                    onCheckedChange={(checked) => setRememberUsername(checked === true)}
+                  />
+                  <Label htmlFor="remember" className="font-normal">
+                    Remember username
+                  </Label>
+                </div>
+              </>
+            )}
+            {error && (
+              <Alert>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            {acceptsPassword && (
+              <Button type="submit" disabled={loading}>
+                {loading && <Loader2 className="animate-spin" />}
+                Sign in
+              </Button>
+            )}
+            {methods.includes("oidc") && (
+              <Button
+                type="button"
+                variant={acceptsPassword ? "outline" : "default"}
+                onClick={() => window.location.assign(api.oidcLoginUrl(sso.returnTo))}
+              >
+                Sign in with SSO
+              </Button>
+            )}
+          </form>
+        </CardContent>
+      </Card>
+    </main>
   )
 }

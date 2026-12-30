@@ -6,7 +6,8 @@ import { LoginPage } from "./components/LoginPage"
 import { api, ApiError, type AuthMe } from "./api/client"
 import { queryClient } from "./lib/queries"
 import { CustomErrorPage } from "./components/CustomErrorPage"
-import { Toaster } from "./components/ui/toaster"
+import { ErrorState } from "./components/States"
+import { Toaster } from "./components/ui/sonner"
 
 function App() {
   const [state, setState] = useState<"loading" | "login" | "ready" | "unavailable">("loading")
@@ -56,41 +57,42 @@ function App() {
     api.logout().finally(() => setState("login"))
   }
 
-  if (state === "loading") {
-    return (
-      <>
-        <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-          Loading...
-        </div>
-        <Toaster />
-      </>
-    )
-  }
-  if (state === "login") {
-    return (
-      <>
-        <LoginPage methods={user?.methods ?? ["password"]} onLogin={checkAuth} />
-        <Toaster />
-      </>
-    )
-  }
-  if (state === "unavailable") {
-    return (
-      <CustomErrorPage>
-        <div className="flex min-h-screen items-center justify-center text-destructive">
-          Authentication service is unavailable. Please try again later.
-        </div>
-        <Toaster />
-      </CustomErrorPage>
-    )
-  }
-
   return (
-    <ErrorBoundary>
-      <Dashboard user={user} onLogout={logout} />
-      <Toaster />
-    </ErrorBoundary>
+    <>
+      {page()}
+      <Toaster
+        position="bottom-right"
+        duration={6000}
+        closeButton
+        // An open dialog turns off pointer events for the rest of the page.
+        style={{ pointerEvents: "auto" }}
+      />
+    </>
   )
+
+  function page() {
+    if (state === "loading") return null
+    if (state === "login") {
+      return <LoginPage methods={user?.methods ?? ["password"]} onLogin={checkAuth} />
+    }
+    if (state === "unavailable") {
+      return (
+        <CustomErrorPage>
+          <div className="mx-auto max-w-lg p-6">
+            <ErrorState
+              message="The authentication service is unavailable."
+              onRetry={() => void checkAuth()}
+            />
+          </div>
+        </CustomErrorPage>
+      )
+    }
+    return (
+      <ErrorBoundary>
+        <Dashboard user={user} onLogout={logout} />
+      </ErrorBoundary>
+    )
+  }
 }
 
 export default App
