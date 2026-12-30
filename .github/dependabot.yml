@@ -1,0 +1,32 @@
+# One pull request a month for each ecosystem. Security updates come on their own, at any time.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /go-server
+    schedule:
+      interval: monthly
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /trivy-dashboard
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
