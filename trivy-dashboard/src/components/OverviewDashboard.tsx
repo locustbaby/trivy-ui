@@ -20,7 +20,7 @@ interface OverviewDashboardProps {
   cluster: string
   reportTypes: ReportType[]
   overview?: ClusterOverview
-  actions: ReactNode
+  notice: ReactNode
   error?: string
   onRetry: () => void
   onSelectNamespace: (namespace: string) => void
@@ -82,7 +82,7 @@ export function OverviewDashboard({
   cluster,
   reportTypes,
   overview,
-  actions,
+  notice,
   error,
   onRetry,
   onSelectNamespace,
@@ -102,7 +102,7 @@ export function OverviewDashboard({
   return (
     <>
       <PageHeader title={cluster} detail={`${overview.total_reports.toLocaleString()} reports`}>
-        {actions}
+        {notice}
       </PageHeader>
       <SeverityCards totals={overview.severity_totals} />
       <div className="grid gap-5 lg:grid-cols-3">

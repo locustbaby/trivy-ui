@@ -7,21 +7,24 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { SeverityTotals } from "../../api/client"
-import { getSeverityBadgeColor, getSeverityColor, getSeverityDotColor } from "@/lib/severity"
+import {
+  SEVERITIES,
+  severityColumn,
+  type FindingSeverity,
+  getSeverityBadgeColor,
+  getSeverityColor,
+  getSeverityDotColor,
+} from "@/lib/severity"
 import { cn } from "@/lib/utils"
 
-type Severity = keyof SeverityTotals
-
-const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"]
-
-const SHORT_LABELS: Record<Severity, string> = {
+const SHORT_LABELS: Record<FindingSeverity, string> = {
   critical: "CRIT",
   high: "HIGH",
   medium: "MED",
   low: "LOW",
 }
 
-const CARDS: Record<Severity, { icon: LucideIcon; color: string; surface: string }> = {
+const CARDS: Record<FindingSeverity, { icon: LucideIcon; color: string; surface: string }> = {
   critical: { icon: Shield, color: "text-red-500", surface: "border-red-500/20 bg-red-500/10" },
   high: {
     icon: AlertTriangle,
@@ -95,25 +98,41 @@ export function SeverityBadges({ counts }: { counts: Partial<SeverityTotals> }) 
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })
 
-/** All four counts in fixed columns, for comparing cards next to each other. */
-export function SeverityGrid({ counts }: { counts: SeverityTotals }) {
+/** Critical and high as coloured numbers, for places where colour is enough. */
+export function SeverityCounts({ counts }: { counts: SeverityTotals }) {
+  const present = (["critical", "high"] as const).filter((severity) => counts[severity] > 0)
+  if (present.length === 0) return null
   return (
-    <dl className="grid grid-cols-4 gap-1 text-center">
-      {SEVERITIES.map((severity) => (
-        <div key={severity} title={`${counts[severity].toLocaleString()} ${severity}`}>
-          <dd
-            className={cn(
-              "text-base font-bold tabular-nums",
-              counts[severity] > 0 ? getSeverityColor(severity) : "text-muted-foreground/40",
-            )}
-          >
-            {compact.format(counts[severity])}
-          </dd>
-          <dt className="text-[9px] font-semibold text-muted-foreground">
-            {SHORT_LABELS[severity]}
-          </dt>
-        </div>
+    <span className="flex gap-1.5 text-xs font-semibold tabular-nums">
+      {present.map((severity) => (
+        <span
+          key={severity}
+          title={`${counts[severity].toLocaleString()} ${severity}`}
+          className={getSeverityColor(severity)}
+        >
+          {compact.format(counts[severity])}
+        </span>
       ))}
-    </dl>
+    </span>
+  )
+}
+
+/** A count is undefined for reports that list no findings, such as an SBOM. */
+export function SeverityCell({ severity, count }: { severity: FindingSeverity; count?: number }) {
+  return (
+    <span className={cn(severityColumn(severity), "text-xs tabular-nums")}>
+      {count ? (
+        <span
+          className={cn(
+            "inline-block min-w-8 rounded-full px-2 py-0.5 font-semibold",
+            getSeverityBadgeColor(severity),
+          )}
+        >
+          {compact.format(count)}
+        </span>
+      ) : (
+        <span className="text-muted-foreground/50">{count}</span>
+      )}
+    </span>
   )
 }

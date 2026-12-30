@@ -61,7 +61,7 @@ export function UserMenu({ user, onLogout }: { user: AuthMe; onLogout: () => voi
       <Button
         variant="outline"
         size="sm"
-        className="max-w-60 gap-2"
+        className="min-w-0 flex-1 justify-start gap-2"
         title="Show my access"
         onClick={() => dialog.current?.showModal()}
       >

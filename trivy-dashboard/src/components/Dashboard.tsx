@@ -98,20 +98,15 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
 
   const stale = [clusters, types, namespaces, overview].find((source) => source.error)
 
-  const actions = (
-    <div className="flex items-center gap-2">
-      {stale && (
-        <button
-          type="button"
-          onClick={stale.refresh}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
-        >
-          <AlertTriangle className="h-3.5 w-3.5" />
-          Data may be outdated. Retry
-        </button>
-      )}
-      {userMenu}
-    </div>
+  const notice = stale && (
+    <button
+      type="button"
+      onClick={stale.refresh}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+    >
+      <AlertTriangle className="h-3.5 w-3.5" />
+      Data may be outdated. Retry
+    </button>
   )
 
   return (
@@ -123,6 +118,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         risks={overview.data?.vulnerable_namespaces ?? []}
         selectedCluster={cluster}
         selectedNamespaces={selectedNamespaces}
+        userMenu={userMenu}
         onSelectCluster={selectCluster}
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
       />
@@ -133,9 +129,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
               key={cluster}
               cluster={cluster}
               namespaces={selectedNamespaces}
-              allNamespaces={namespaceNames}
               view={view}
-              actions={actions}
+              notice={notice}
               reportTypes={reportTypes.filter(
                 (type) => type.namespaced !== isClusterLevel(selectedNamespaces),
               )}
@@ -148,7 +143,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                 cluster={cluster}
                 reportTypes={reportTypes}
                 overview={overview.data}
-                actions={actions}
+                notice={notice}
                 error={overview.error}
                 onRetry={overview.refresh}
                 onSelectNamespace={(name) =>

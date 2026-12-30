@@ -4,7 +4,6 @@ import {
   Globe,
   GripVertical,
   LayoutDashboard,
-  Layers,
   Menu,
   Moon,
   Search,
@@ -14,11 +13,12 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
+import { getSeverityBadgeColor } from "@/lib/severity"
 import { cn } from "@/lib/utils"
 import { ALL_NAMESPACES } from "@/lib/useView"
 import { Combobox } from "./ui/combobox"
 import { CLUSTER_SCOPED_NAMESPACE, type Cluster, type NamespaceSummary } from "../api/client"
-import { useState, useEffect, useMemo, useRef, useCallback } from "react"
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
 
 interface SidebarProps {
   clusters: Cluster[]
@@ -27,6 +27,7 @@ interface SidebarProps {
   risks: NamespaceSummary[]
   selectedCluster: string
   selectedNamespaces?: string[]
+  userMenu?: ReactNode
   onSelectCluster: (cluster?: string) => void
   onSelectNamespaces: (namespaces?: string[]) => void
 }
@@ -57,7 +58,7 @@ function getInitialWidth(): number {
 
 interface NavItemProps {
   label: string
-  icon: LucideIcon
+  icon?: LucideIcon
   selected: boolean
   collapsed: boolean
   risk?: NamespaceSummary
@@ -65,6 +66,8 @@ interface NavItemProps {
 }
 
 function NavItem({ label, icon: Icon, selected, collapsed, risk, onClick }: NavItemProps) {
+  // One number per place: the count of its worst severity.
+  const worst = risk && (risk.critical > 0 ? "critical" : "high")
   return (
     <button
       type="button"
@@ -79,32 +82,25 @@ function NavItem({ label, icon: Icon, selected, collapsed, risk, onClick }: NavI
           : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
       )}
     >
-      <span className={cn("shrink-0 rounded-lg p-1.5", selected ? "bg-white/20" : "bg-muted")}>
-        <Icon className={cn("h-3.5 w-3.5", !selected && "text-primary")} />
-      </span>
+      {Icon && (
+        <span className={cn("shrink-0 rounded-lg p-1.5", selected ? "bg-white/20" : "bg-muted")}>
+          <Icon className={cn("h-3.5 w-3.5", !selected && "text-primary")} />
+        </span>
+      )}
       {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
-      {!collapsed && risk && (
-        <span className="flex shrink-0 gap-1 text-[10px] font-semibold tabular-nums">
-          {RISK_LEVELS.map(({ level, color }) =>
-            risk[level] > 0 ? (
-              <span
-                key={level}
-                className={cn("rounded-full px-1.5 py-0.5", selected ? "bg-white/20" : color)}
-              >
-                {risk[level].toLocaleString()}
-              </span>
-            ) : null,
+      {!collapsed && worst && risk && (
+        <span
+          className={cn(
+            "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+            selected ? "bg-white/20" : getSeverityBadgeColor(worst),
           )}
+        >
+          {risk[worst].toLocaleString()}
         </span>
       )}
     </button>
   )
 }
-
-const RISK_LEVELS = [
-  { level: "critical", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
-  { level: "high", color: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
-] as const
 
 export function Sidebar({
   clusters,
@@ -113,6 +109,7 @@ export function Sidebar({
   risks,
   selectedCluster,
   selectedNamespaces,
+  userMenu,
   onSelectCluster,
   onSelectNamespaces,
 }: SidebarProps) {
@@ -327,21 +324,21 @@ export function Sidebar({
               onClick={() => open([CLUSTER_SCOPED_NAMESPACE])}
             />
           )}
-          <NavItem
-            label="All namespaces"
-            icon={Layers}
-            selected={isSelected(ALL_NAMESPACES)}
-            collapsed={isCollapsed}
-            onClick={() => open([ALL_NAMESPACES])}
-          />
         </nav>
 
-        {!isCollapsed && (
+        {isCollapsed ? (
+          <NavItem
+            label="All namespaces"
+            icon={Folder}
+            selected={isSelected(ALL_NAMESPACES)}
+            collapsed
+            onClick={() => open([ALL_NAMESPACES])}
+          />
+        ) : (
           <div>
             <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               <Folder className="h-3 w-3" />
               Namespaces
-              <span className="font-normal">({namespaces.length})</span>
             </h2>
             {namespaces.length > FILTER_FROM && (
               <div className="relative mb-2">
@@ -357,11 +354,16 @@ export function Sidebar({
               </div>
             )}
             <nav className="space-y-0.5">
+              <NavItem
+                label="All"
+                selected={isSelected(ALL_NAMESPACES)}
+                collapsed={false}
+                onClick={() => open([ALL_NAMESPACES])}
+              />
               {shownNamespaces.map((name) => (
                 <NavItem
                   key={name}
                   label={name}
-                  icon={Folder}
                   selected={isSelected(name)}
                   collapsed={false}
                   risk={riskByNamespace.get(name)}
@@ -379,7 +381,8 @@ export function Sidebar({
       </div>
 
       {/* Footer */}
-      <div className="border-t p-3">
+      <div className="space-y-3 border-t p-3">
+        {!isCollapsed && userMenu}
         <div
           className={cn(
             "flex items-center gap-2 text-xs text-muted-foreground",
@@ -393,12 +396,6 @@ export function Sidebar({
             <span className={cn("h-2 w-2 flex-shrink-0 rounded-full", syncStateConfig.color)} />
             {!isCollapsed && <span className="truncate">{syncStateConfig.text}</span>}
           </div>
-          {!isCollapsed && !isSingleClusterMode && (
-            <>
-              <span className="text-muted-foreground/40">•</span>
-              <span className="truncate">{clusters.length} clusters</span>
-            </>
-          )}
         </div>
       </div>
     </>
