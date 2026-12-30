@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react"
 import { useSearchParams } from "react-router-dom"
-import { CLUSTER_SCOPED_NAMESPACE, type ReportRef } from "../api/client"
+import { CLUSTER_SCOPED_NAMESPACE, SORT_KEYS, type ReportRef, type ReportSort } from "../api/client"
 
 export const ALL_NAMESPACES = "*"
 
@@ -13,8 +13,11 @@ export interface View {
   types: string[]
   search: string
   issuesOnly: boolean
+  sort: ReportSort
   report?: ReportRef
 }
+
+const DEFAULT_SORT: ReportSort = { by: "critical", ascending: false }
 
 type ViewUpdate = Partial<Omit<View, "report">> & { report?: ReportRef | null }
 
@@ -38,6 +41,10 @@ function readView(params: URLSearchParams): View {
     types,
     search: params.get("search") ?? "",
     issuesOnly: params.get("showAll") === "false",
+    sort: {
+      by: SORT_KEYS.find((key) => key === params.get("sort")) ?? DEFAULT_SORT.by,
+      ascending: params.get("order") === "asc",
+    },
     report:
       cluster && reportName && reportType
         ? {
@@ -58,6 +65,8 @@ function writeView(view: View): URLSearchParams {
   set("type", view.types.join(","))
   set("search", view.search)
   set("showAll", view.issuesOnly ? "false" : undefined)
+  set("sort", view.sort.by === DEFAULT_SORT.by ? undefined : view.sort.by)
+  set("order", view.sort.ascending ? "asc" : undefined)
   if (view.report) {
     set("reportType", view.report.type)
     set("reportNamespace", view.report.namespace || CLUSTER_SCOPED_NAMESPACE)
@@ -74,6 +83,7 @@ export function reportLink(report: ReportRef): string {
     types: [],
     search: "",
     issuesOnly: false,
+    sort: DEFAULT_SORT,
     report,
   }).toString()
   return url.toString()

@@ -135,6 +135,8 @@ type SeverityTotals struct {
 	High     int `json:"high"`
 	Medium   int `json:"medium"`
 	Low      int `json:"low"`
+	// Findings without a severity, such as a CVE that nobody has rated yet.
+	Unknown int `json:"unknown"`
 }
 
 type TypeBreakdown struct {
@@ -149,6 +151,9 @@ type WorkloadSummary struct {
 	Cluster   string `json:"cluster"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// The scanned resource and its container, absent where the operator does not name them.
+	Resource  string `json:"resource,omitempty"`
+	Container string `json:"container,omitempty"`
 	Type      string `json:"type"`
 	Critical  int    `json:"critical"`
 	High      int    `json:"high"`
@@ -168,8 +173,10 @@ type NamespaceSummary struct {
 }
 
 type ClusterOverview struct {
-	TotalReports           int                      `json:"total_reports"`
-	SeverityTotals         SeverityTotals           `json:"severity_totals"`
+	TotalReports   int            `json:"total_reports"`
+	SeverityTotals SeverityTotals `json:"severity_totals"`
+	// Vulnerabilities with every image counted once, however many containers run it.
+	Images                 ImageTotals              `json:"images"`
 	ScanTypesBreakdown     map[string]TypeBreakdown `json:"scan_types_breakdown"`
 	TopVulnerableWorkloads []WorkloadSummary        `json:"top_vulnerable_workloads"`
 	VulnerableClusters     []ClusterSummary         `json:"vulnerable_clusters,omitempty"`
@@ -876,47 +883,7 @@ func (h *Handler) getReportsFromCache(typeName, clusterFilter string, namespaceF
 }
 
 func (h *Handler) hasVulnerabilities(report Report) bool {
-	if report.Data == nil {
-		return false
-	}
-
-	data, ok := report.Data.(map[string]interface{})
-	if !ok {
-		return false
-	}
-
-	var summary map[string]interface{}
-
-	if reportObj, ok := data["report"].(map[string]interface{}); ok {
-		if s, ok := reportObj["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		if s, ok := data["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		return false
-	}
-
-	severities := []string{"criticalCount", "highCount", "mediumCount", "lowCount"}
-	for _, key := range severities {
-		if count, ok := summary[key].(float64); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int64); ok && count > 0 {
-			return true
-		}
-	}
-
-	return false
+	return hasVulnerabilitiesInReport(report)
 }
 
 func (h *Handler) GetReportsByTypeV1(w http.ResponseWriter, r *http.Request, typeName string) {
@@ -1297,35 +1264,32 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 	nsScores := make(map[string]*NamespaceSummary)
 	clusterScores := make(map[string]*ClusterSummary)
 	matches := filter.matcher()
+	images := imageCounter{}
 	for _, report := range h.reportSummaries() {
 		if !matches(report) || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
 		}
 		overview.TotalReports++
-		critical, high, medium, low := extractSummaryCounts(report)
-		overview.SeverityTotals.Critical += critical
-		overview.SeverityTotals.High += high
-		overview.SeverityTotals.Medium += medium
-		overview.SeverityTotals.Low += low
+		counts := countSeverities(report)
+		critical, high := counts.Critical, counts.High
+		overview.SeverityTotals.add(counts)
+		images.add(report, counts)
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
 		if isRated(report) {
 			breakdown.Rated++
 		}
-		if critical > 0 || high > 0 || medium > 0 || low > 0 {
+		if counts.any() {
 			breakdown.Failed++
 		}
-		breakdown.Critical += critical
-		breakdown.High += high
-		breakdown.Medium += medium
-		breakdown.Low += low
+		breakdown.add(counts)
 		overview.ScanTypesBreakdown[report.Type] = breakdown
 		if critical == 0 && high == 0 {
 			continue
 		}
 		workloadKey := fmt.Sprintf("%s:%s:%s:%s", report.Cluster, report.Namespace, report.Type, report.Name)
 		if workloadScores[workloadKey] == nil {
-			workloadScores[workloadKey] = &WorkloadSummary{Cluster: report.Cluster, Namespace: report.Namespace, Name: report.Name, Type: report.Type}
+			workloadScores[workloadKey] = newWorkloadSummary(report)
 		}
 		workloadScores[workloadKey].Critical += critical
 		workloadScores[workloadKey].High += high
@@ -1341,18 +1305,8 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		clusterScores[report.Cluster].Critical += critical
 		clusterScores[report.Cluster].High += high
 	}
-	for _, workload := range workloadScores {
-		overview.TopVulnerableWorkloads = append(overview.TopVulnerableWorkloads, *workload)
-	}
-	sort.Slice(overview.TopVulnerableWorkloads, func(i, j int) bool {
-		if overview.TopVulnerableWorkloads[i].Critical != overview.TopVulnerableWorkloads[j].Critical {
-			return overview.TopVulnerableWorkloads[i].Critical > overview.TopVulnerableWorkloads[j].Critical
-		}
-		return overview.TopVulnerableWorkloads[i].High > overview.TopVulnerableWorkloads[j].High
-	})
-	if len(overview.TopVulnerableWorkloads) > 5 {
-		overview.TopVulnerableWorkloads = overview.TopVulnerableWorkloads[:5]
-	}
+	overview.Images = images.totals()
+	overview.TopVulnerableWorkloads = topWorkloads(workloadScores)
 	if filter.cluster == "" {
 		for _, cluster := range clusterScores {
 			overview.VulnerableClusters = append(overview.VulnerableClusters, *cluster)
@@ -1463,7 +1417,8 @@ func (h *Handler) GetReportsV1(w http.ResponseWriter, r *http.Request) {
 		Namespaces:     namespaceFilters,
 		Search:         search,
 		OnlyVulnerable: onlyVulnerable,
-		SortBySeverity: r.URL.Query().Get("sort") == "severity",
+		Sort:           r.URL.Query().Get("sort"),
+		Ascending:      r.URL.Query().Get("order") == "asc",
 		Page:           page,
 		PageSize:       pageSize,
 		Access:         requestAuth(r).Access,

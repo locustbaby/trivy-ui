@@ -53,12 +53,22 @@ export interface ReportRef {
   name: string
 }
 
+export const SORT_KEYS = ["critical", "high", "medium", "low", "unknown", "scanned"] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+
+/** The highest count or the newest scan comes first, unless ascending. */
+export interface ReportSort {
+  by: SortKey
+  ascending: boolean
+}
+
 export interface ReportListQuery {
   cluster: string
   types: string[]
   namespaces?: string[]
   search?: string
   issuesOnly?: boolean
+  sort: ReportSort
   page: number
   pageSize: number
 }
@@ -77,6 +87,8 @@ export interface SeverityTotals {
   high: number
   medium: number
   low: number
+  /** Findings without a severity. */
+  unknown: number
 }
 
 export interface TypeBreakdown extends SeverityTotals {
@@ -90,6 +102,8 @@ export interface WorkloadSummary {
   cluster: string
   namespace: string
   name: string
+  resource?: string
+  container?: string
   type: string
   critical: number
   high: number
@@ -111,6 +125,8 @@ export interface NamespaceSummary {
 export interface ClusterOverview {
   total_reports: number
   severity_totals: SeverityTotals
+  /** Vulnerabilities with every image counted once, however many containers run it. */
+  images: SeverityTotals & { count: number }
   scan_types_breakdown: Record<string, TypeBreakdown>
   top_vulnerable_workloads: WorkloadSummary[]
   vulnerable_clusters?: ClusterSummary[]
@@ -336,8 +352,9 @@ export const api = {
       cluster: query.cluster,
       page: String(query.page),
       pageSize: String(query.pageSize),
-      sort: "severity",
+      sort: query.sort.by,
     })
+    if (query.sort.ascending) params.set("order", "asc")
     if (query.namespaces?.length) params.set("namespace", query.namespaces.join(","))
     if (query.search) params.set("search", query.search)
     if (query.issuesOnly) params.set("onlyVulnerable", "true")

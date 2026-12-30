@@ -1,52 +1,38 @@
 import type { SeverityTotals } from "../api/client"
-import { cn } from "./utils"
 
-export type Severity = "critical" | "high" | "medium" | "low" | "unknown"
+export type FindingSeverity = keyof SeverityTotals
 
-export function getSeverityColor(severity: string): string {
-  switch (severity?.toLowerCase()) {
-    case "critical":
-      return "text-red-600 dark:text-red-400"
-    case "high":
-      return "text-orange-600 dark:text-orange-400"
-    case "medium":
-      return "text-yellow-600 dark:text-yellow-400"
-    case "low":
-      return "text-blue-600 dark:text-blue-400"
-    default:
-      return "text-gray-600 dark:text-gray-400"
-  }
+export const SEVERITIES: FindingSeverity[] = ["critical", "high", "medium", "low", "unknown"]
+
+const TEXT: Record<string, string> = {
+  critical: "text-severity-critical",
+  high: "text-severity-high",
+  medium: "text-severity-medium",
+  low: "text-severity-low",
 }
 
-export function getSeverityBadgeColor(severity: string): string {
-  switch (severity?.toLowerCase()) {
-    case "critical":
-      return "bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300"
-    case "high":
-      return "bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300"
-    case "medium":
-      return "bg-yellow-100 dark:bg-yellow-900/50 text-yellow-700 dark:text-yellow-300"
-    case "low":
-      return "bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300"
-    default:
-      return "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-  }
+const BADGE: Record<string, string> = {
+  critical: "border-transparent bg-severity-critical/10 text-severity-critical",
+  high: "border-transparent bg-severity-high/10 text-severity-high",
+  medium: "border-transparent bg-severity-medium/10 text-severity-medium",
+  low: "border-transparent bg-severity-low/10 text-severity-low",
+  passed: "border-transparent bg-severity-none/10 text-severity-none",
 }
 
-export function getSeverityDotColor(severity: string): string {
-  switch (severity?.toLowerCase()) {
-    case "critical":
-      return "bg-red-500"
-    case "high":
-      return "bg-orange-500"
-    case "medium":
-      return "bg-yellow-500"
-    case "low":
-      return "bg-blue-500"
-    default:
-      return "bg-gray-500"
-  }
+const CARD: Record<FindingSeverity, string> = {
+  critical: "border-severity-critical/20 bg-severity-critical/5",
+  high: "border-severity-high/20 bg-severity-high/5",
+  medium: "border-severity-medium/20 bg-severity-medium/5",
+  low: "border-severity-low/20 bg-severity-low/5",
+  unknown: "",
 }
+
+export const severityCard = (severity: FindingSeverity) => CARD[severity]
+
+export const severityText = (severity: string) => TEXT[severity] ?? "text-muted-foreground"
+
+/** Classes for an outline badge. */
+export const severityBadge = (severity: string) => BADGE[severity] ?? "text-muted-foreground"
 
 export function parseSafeUrl(url: string): URL | null {
   try {
@@ -60,24 +46,8 @@ export function parseSafeUrl(url: string): URL | null {
   }
 }
 
-export interface SeverityCounts {
-  critical: number
-  high: number
-  medium: number
-  low: number
-}
-
-export function hasSeverityIssues(counts: SeverityCounts | null): boolean {
-  if (!counts) return false
-  return counts.critical > 0 || counts.high > 0 || counts.medium > 0 || counts.low > 0
-}
-
-export type FindingSeverity = keyof SeverityTotals
-
-export const SEVERITIES: FindingSeverity[] = ["critical", "high", "medium", "low"]
-
 /** Narrow screens keep the two severities that decide what to open first. */
-export function severityColumn(severity: FindingSeverity): string {
-  const visible = severity === "critical" || severity === "high" ? "" : "hidden md:block"
-  return cn("w-12 shrink-0 text-center", visible)
-}
+export const severityColumn = (severity: FindingSeverity) =>
+  severity === "critical" || severity === "high"
+    ? "w-24 text-center"
+    : "hidden w-24 text-center md:table-cell"

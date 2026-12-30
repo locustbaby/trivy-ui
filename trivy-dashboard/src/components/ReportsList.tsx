@@ -1,18 +1,21 @@
 import { useCallback, useMemo } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { type Report, type ReportListQuery, type ReportRef } from "../api/client"
+import { type Report, type ReportListQuery, type ReportRef, type ReportSort } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { summarizeReport } from "../lib/reportSummary"
+import { scannedName, summarizeReport } from "../lib/reportSummary"
 import { SEVERITIES, severityColumn } from "../lib/severity"
 import { queries } from "../lib/queries"
 import { cn, timeAgo } from "../lib/utils"
-import { LoadMore } from "./ui/load-more"
-import { SeverityCell } from "./ui/severity"
-import { EmptyState, ErrorState, LoadingState } from "./ui/state"
-import { TypeIcon } from "./ui/type-icon"
+import { LinkRow } from "./LinkRow"
+import { LoadMore } from "./LoadMore"
+import { SeverityCells } from "./Severity"
+import { SortHead } from "./SortHead"
+import { EmptyState, ErrorState, LoadingState } from "./States"
+import { TypeIcon } from "./TypeIcon"
+import { Card } from "./ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table"
 
-const ROW = "flex items-center gap-3 px-4"
-const TIME_COLUMN = "hidden w-20 shrink-0 text-right text-xs text-muted-foreground lg:block"
+const TIME_COLUMN = "hidden w-28 whitespace-nowrap text-right text-muted-foreground lg:table-cell"
 
 const reportKey = (report: Report) => [report.type, report.namespace, report.name].join("/")
 
@@ -36,47 +39,36 @@ function ReportRow({ report, showNamespace, onSelect }: ReportRowProps) {
         : "Not assessed yet"),
   ].filter(Boolean)
   return (
-    <button
-      type="button"
-      title={name}
-      onClick={() => onSelect({ cluster, namespace, type, name })}
-      className={cn(
-        ROW,
-        "group w-full py-3 text-left outline-none transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50",
-      )}
-    >
-      <span title={reportTypeStyle(type).title}>
-        <TypeIcon type={type} className="p-2" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold transition-colors group-hover:text-primary">
-          {summary.name}
-          {summary.container && summary.container !== summary.name && (
-            <span className="font-normal text-muted-foreground"> / {summary.container}</span>
-          )}
+    <LinkRow
+      icon={
+        <span title={reportTypeStyle(type).title}>
+          <TypeIcon type={type} />
         </span>
-        <span className="block truncate text-xs text-muted-foreground">{details.join(" · ")}</span>
-      </span>
-      {SEVERITIES.map((severity) => (
-        <SeverityCell key={severity} severity={severity} count={summary.counts?.[severity]} />
-      ))}
-      <span
+      }
+      title={scannedName(summary.name, summary.container)}
+      hint={name}
+      detail={details.join(" · ")}
+      onClick={() => onSelect({ cluster, namespace, type, name })}
+    >
+      <SeverityCells counts={summary.counts} />
+      <TableCell
         className={TIME_COLUMN}
         title={summary.scannedAt && new Date(summary.scannedAt).toLocaleString()}
       >
         {summary.scannedAt && timeAgo(summary.scannedAt)}
-      </span>
-    </button>
+      </TableCell>
+    </LinkRow>
   )
 }
 
 interface ReportsListProps {
   query: Omit<ReportListQuery, "page" | "pageSize">
   showNamespace: boolean
+  onSort: (sort: ReportSort) => void
   onSelectReport: (report: ReportRef) => void
 }
 
-export function ReportsList({ query, showNamespace, onSelectReport }: ReportsListProps) {
+export function ReportsList({ query, showNamespace, onSort, onSelectReport }: ReportsListProps) {
   const {
     data,
     error,
@@ -103,46 +95,49 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
     return error ? (
       <ErrorState message={error.message} onRetry={() => void refetch()} />
     ) : (
-      <LoadingState label="Loading reports..." />
+      <LoadingState />
     )
   }
   const { total } = data.pages[0]
   if (total === 0) return <EmptyState>No reports match this selection</EmptyState>
 
   return (
-    <div
+    <Card
       className={cn(
-        "rounded-2xl border bg-card shadow-sm transition-opacity",
+        "p-2 transition-opacity [&>div]:overflow-visible",
         isPlaceholderData && "opacity-50",
       )}
     >
-      <div
-        className={cn(
-          ROW,
-          "z-10 rounded-t-2xl border-b bg-card py-2.5 text-xs font-medium text-muted-foreground md:sticky md:-top-6",
-        )}
-      >
-        <span className="flex-1">{total.toLocaleString()} reports</span>
-        {SEVERITIES.map((severity) => (
-          <span key={severity} className={cn(severityColumn(severity), "capitalize")}>
-            {severity}
-          </span>
-        ))}
-        <span className={TIME_COLUMN}>Scanned</span>
-      </div>
-      <div className="divide-y">
-        {reports.map((report) => (
-          <ReportRow
-            key={reportKey(report)}
-            report={report}
-            showNamespace={showNamespace}
-            onSelect={onSelectReport}
-          />
-        ))}
-      </div>
+      <Table>
+        <TableHeader className="sticky top-14 z-10 bg-card shadow-sm">
+          <TableRow>
+            <TableHead>{total.toLocaleString()} reports</TableHead>
+            {SEVERITIES.map((severity) => (
+              <SortHead
+                key={severity}
+                column={severity}
+                sort={query.sort}
+                onSort={onSort}
+                className={severityColumn(severity)}
+              />
+            ))}
+            <SortHead column="scanned" sort={query.sort} onSort={onSort} className={TIME_COLUMN} />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {reports.map((report) => (
+            <ReportRow
+              key={reportKey(report)}
+              report={report}
+              showNamespace={showNamespace}
+              onSelect={onSelectReport}
+            />
+          ))}
+        </TableBody>
+      </Table>
       {hasNextPage && (
         <LoadMore onVisible={isFetchingNextPage || isPlaceholderData ? undefined : loadMore} />
       )}
-    </div>
+    </Card>
   )
 }

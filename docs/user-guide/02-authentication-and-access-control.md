@@ -38,7 +38,7 @@ Write the permissions once for a role, then give the role to groups.
 
 | Column | Values |
 |---|---|
-| who | `group:<name>`, `user:<name>`, `role:<name>`, or `*` for every signed-in user |
+| who | `group:<name>`, `user:<name>`, `role:<name>`, `token:<name>` for a [static MCP token](07-mcp.md), or `*` for every signed-in user and token |
 | cluster | A cluster name as the page shows it, or `*` |
 | namespace | A namespace, `*` for all namespaces, or `_` for reports without a namespace |
 | report type | A type from the table below, or `*` |

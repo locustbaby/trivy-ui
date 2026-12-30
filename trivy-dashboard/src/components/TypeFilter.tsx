@@ -1,8 +1,7 @@
 import type { ReportType, TypeBreakdown } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { FilterChips } from "./ui/filter-chips"
-import { SeverityCounts } from "./ui/severity"
-import { TypeIcon } from "./ui/type-icon"
+import { FilterGroup } from "./FilterGroup"
+import { SeverityCounts } from "./Severity"
 
 interface TypeFilterProps {
   types: ReportType[]
@@ -15,18 +14,21 @@ interface TypeFilterProps {
 
 export function TypeFilter({ types, stats, selected, onChange }: TypeFilterProps) {
   return (
-    <FilterChips
+    <FilterGroup
       label="Report types"
-      options={types.map(({ name }) => ({
-        value: name,
-        content: (
-          <>
-            <TypeIcon type={name} className="-ml-1.5" />
-            <span className="truncate">{reportTypeStyle(name).title}</span>
-            {stats?.[name] && <SeverityCounts counts={stats[name]} />}
-          </>
-        ),
-      }))}
+      options={types.map(({ name }) => {
+        const { icon: Icon, title } = reportTypeStyle(name)
+        return {
+          value: name,
+          content: (
+            <>
+              <Icon className="text-primary" />
+              {title}
+              {stats?.[name] && <SeverityCounts counts={stats[name]} />}
+            </>
+          ),
+        }
+      })}
       selected={selected}
       onChange={onChange}
     />

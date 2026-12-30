@@ -32,8 +32,6 @@ import (
 	_ "trivy-ui/docs"
 	"trivy-ui/kubernetes"
 	"trivy-ui/utils"
-
-	httpSwagger "github.com/swaggo/http-swagger"
 )
 
 type clusterInfo struct {
@@ -216,6 +214,11 @@ func newKubernetesClient(cluster clusterInfo) (*kubernetes.Client, error) {
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
 		runHashPassword(os.Args[2:])
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "generate-token" {
+		token, hash := auth.GenerateToken()
+		fmt.Printf("token: %s\nhash:  %s\n", token, hash)
 		return
 	}
 	cfg := config.Get()
@@ -629,8 +632,6 @@ func main() {
 		Debug:              false,
 	})
 	utils.LogInfo("CORS handler created")
-
-	http.Handle("/swagger/", http.StripPrefix("/swagger/", httpSwagger.WrapHandler))
 
 	accessLogHandler := corsHandler.Handler(router)
 	httpHandler := api.CompressHandler(accessLogHandler)

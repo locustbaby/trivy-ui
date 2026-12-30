@@ -139,6 +139,18 @@ auth:
     # Set lax, strict, or none to override the derived policy explicitly.
     cookieSameSite: ""
 
+# Read-only MCP endpoint for AI agents at /api/mcp. Guide: docs/user-guide/07-mcp.md
+mcp:
+  enabled: false
+  # Audience of the access tokens when auth.mode=oidc. Empty means the public URL of the endpoint.
+  oidcAudience: ""
+  # Scopes that MCP clients request when auth.mode=oidc. Empty means auth.oidc.scopes.
+  oidcScopes: []
+  # Static tokens for clients that cannot sign in through a browser. Required when auth.mode=local.
+  tokens:
+    existingSecret: ""
+    key: tokens.yaml
+
 # Kubeconfig secret configuration
 kubeconfigs:
   # Whether to mount the kubeconfig Secret into the pod

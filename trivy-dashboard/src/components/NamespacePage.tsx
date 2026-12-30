@@ -1,16 +1,15 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { AlertTriangle } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
 import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
-import { cn } from "../lib/utils"
+import { PRESSED } from "../lib/utils"
 import { ReportsList } from "./ReportsList"
 import { TypeFilter } from "./TypeFilter"
-import { Button } from "./ui/button"
-import { PageHeader } from "./ui/page-header"
-import { SearchInput } from "./ui/search-input"
-import { EmptyState, LoadingState } from "./ui/state"
+import { SearchInput } from "./SearchInput"
+import { EmptyState, LoadingState } from "./States"
+import { Toggle } from "./ui/toggle"
 
 const SEARCH_DELAY = 300
 
@@ -18,23 +17,15 @@ interface NamespacePageProps {
   cluster: string
   namespaces: string[]
   view: View
-  notice: ReactNode
   reportTypes: ReportType[]
   loading: boolean
   onUpdate: ReturnType<typeof useView>["update"]
-}
-
-function pageTitle(namespaces: string[]): string {
-  if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
-  if (namespaces[0] === CLUSTER_SCOPED_NAMESPACE) return "Cluster level"
-  return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
 }
 
 export function NamespacePage({
   cluster,
   namespaces,
   view,
-  notice,
   reportTypes,
   loading,
   onUpdate,
@@ -71,43 +62,31 @@ export function NamespacePage({
 
   return (
     <>
-      <PageHeader title={pageTitle(namespaces)}>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          {notice}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
+        <TypeFilter
+          types={usedTypes}
+          stats={everywhere || stats.isPlaceholderData ? undefined : reported}
+          selected={selectedTypes}
+          onChange={(types) => onUpdate({ types })}
+        />
+        <div className="flex gap-2">
           <SearchInput
             label="Search reports"
             value={search}
             onChange={setSearch}
-            className="min-w-0 flex-1 sm:w-64"
+            className="flex-1 sm:w-64 sm:flex-none"
           />
-          <Button
+          <Toggle
             variant="outline"
-            size="sm"
-            aria-pressed={view.issuesOnly}
-            onClick={() => onUpdate({ issuesOnly: !view.issuesOnly })}
-            className={cn(
-              "gap-2 rounded-xl bg-card shadow-sm",
-              view.issuesOnly &&
-                "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400",
-            )}
+            className={PRESSED}
+            pressed={view.issuesOnly}
+            onPressedChange={(issuesOnly) => onUpdate({ issuesOnly })}
           >
-            <AlertTriangle
-              className={cn(
-                "h-4 w-4",
-                view.issuesOnly ? "text-amber-500" : "text-muted-foreground",
-              )}
-            />
+            <TriangleAlert />
             Issues only
-          </Button>
+          </Toggle>
         </div>
-      </PageHeader>
-
-      <TypeFilter
-        types={usedTypes}
-        stats={everywhere || stats.isPlaceholderData ? undefined : reported}
-        selected={selectedTypes}
-        onChange={(types) => onUpdate({ types })}
-      />
+      </div>
 
       {shownTypes.length === 0 ? (
         <EmptyState>No report types found</EmptyState>
@@ -119,7 +98,9 @@ export function NamespacePage({
             namespaces: everywhere || clusterLevel ? undefined : namespaces,
             search: view.search,
             issuesOnly: view.issuesOnly,
+            sort: view.sort,
           }}
+          onSort={(sort) => onUpdate({ sort })}
           showNamespace={everywhere || namespaces.length > 1}
           onSelectReport={(report) => onUpdate({ report })}
         />

@@ -21,7 +21,8 @@ type ReportQuery struct {
 	Namespaces     []string
 	Search         string
 	OnlyVulnerable bool
-	SortBySeverity bool
+	Sort           string // severity, critical, high, medium, low, unknown or scanned; otherwise by name
+	Ascending      bool
 	Page           int
 	PageSize       int
 	Access         auth.AccessSnapshot
@@ -338,8 +339,8 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 		}
 	}
 
-	if q.SortBySeverity {
-		sortBySeverity(filteredReports)
+	if order, ok := reportOrders[q.Sort]; ok {
+		sortReports(filteredReports, order, q.Ascending)
 	} else {
 		sort.Slice(filteredReports, func(i, j int) bool {
 			return filteredReports[i].SortKey < filteredReports[j].SortKey
@@ -357,17 +358,45 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 	}
 }
 
-func sortBySeverity(reports []Report) {
+// reportOrders gives the value that reports are ordered by first.
+var reportOrders = map[string]func(Report, SeverityTotals) int64{
+	"severity": func(_ Report, counts SeverityTotals) int64 { return int64(counts.Critical) },
+	"critical": func(_ Report, counts SeverityTotals) int64 { return int64(counts.Critical) },
+	"high":     func(_ Report, counts SeverityTotals) int64 { return int64(counts.High) },
+	"medium":   func(_ Report, counts SeverityTotals) int64 { return int64(counts.Medium) },
+	"low":      func(_ Report, counts SeverityTotals) int64 { return int64(counts.Low) },
+	"unknown":  func(_ Report, counts SeverityTotals) int64 { return int64(counts.Unknown) },
+	"scanned":  func(report Report, _ SeverityTotals) int64 { return scannedAt(report).Unix() },
+}
+
+func scannedAt(report Report) time.Time {
+	text, _ := reportBody(report)["updateTimestamp"].(string)
+	if scanned, err := time.Parse(time.RFC3339, text); err == nil {
+		return scanned
+	}
+	return report.UpdatedAt
+}
+
+// sortReports puts the highest value first. Reports with the same value follow by severity, then by name.
+func sortReports(reports []Report, order func(Report, SeverityTotals) int64, ascending bool) {
 	type ranked struct {
 		report Report
-		counts [4]int
+		value  int64
+		counts [5]int
 	}
 	ranking := make([]ranked, len(reports))
 	for i, report := range reports {
-		critical, high, medium, low := extractSummaryCounts(report)
-		ranking[i] = ranked{report: report, counts: [4]int{critical, high, medium, low}}
+		counts := countSeverities(report)
+		ranking[i] = ranked{
+			report: report,
+			value:  order(report, counts),
+			counts: [5]int{counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown},
+		}
 	}
 	sort.Slice(ranking, func(i, j int) bool {
+		if ranking[i].value != ranking[j].value {
+			return (ranking[i].value > ranking[j].value) != ascending
+		}
 		for level, count := range ranking[i].counts {
 			if other := ranking[j].counts[level]; count != other {
 				return count > other
@@ -387,7 +416,8 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces     []string `json:"namespaces"`
 		Search         string   `json:"search"`
 		OnlyVulnerable bool     `json:"onlyVulnerable"`
-		SortBySeverity bool     `json:"sortBySeverity"`
+		Sort           string   `json:"sort"`
+		Ascending      bool     `json:"ascending"`
 		Access         string   `json:"access"`
 		Generation     uint64   `json:"generation"`
 	}{
@@ -396,7 +426,8 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces:     normalizeQueryValues(q.Namespaces),
 		Search:         strings.ToLower(q.Search),
 		OnlyVulnerable: q.OnlyVulnerable,
-		SortBySeverity: q.SortBySeverity,
+		Sort:           q.Sort,
+		Ascending:      q.Ascending,
 		Access:         q.Access.Fingerprint,
 		Generation:     generation,
 	}
@@ -446,36 +477,4 @@ func paginateRefs(refs []ReportRef, page, pageSize int) []ReportRef {
 		end = total
 	}
 	return append([]ReportRef(nil), refs[start:end]...)
-}
-
-func reportMatchesSearch(report Report, searchLower string) bool {
-	if strings.Contains(strings.ToLower(report.Name), searchLower) ||
-		strings.Contains(strings.ToLower(report.Cluster), searchLower) ||
-		strings.Contains(strings.ToLower(report.Namespace), searchLower) {
-		return true
-	}
-
-	dataMap, ok := report.Data.(map[string]interface{})
-	if !ok {
-		return false
-	}
-
-	var artifact interface{}
-	if reportData, found := dataMap["report"]; found {
-		if reportDataMap, ok := reportData.(map[string]interface{}); ok {
-			artifact = reportDataMap["artifact"]
-		}
-	}
-	if artifact == nil {
-		artifact = dataMap["artifact"]
-	}
-	artifactMap, ok := artifact.(map[string]interface{})
-	if !ok {
-		return false
-	}
-	repository, ok := artifactMap["repository"].(string)
-	if !ok {
-		return false
-	}
-	return strings.Contains(strings.ToLower(repository), searchLower)
 }

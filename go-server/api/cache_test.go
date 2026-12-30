@@ -244,7 +244,7 @@ func TestReportTypeFromKey_WrongPrefix(t *testing.T) {
 	}
 }
 
-func TestExtractSummaryCounts_NestedReport(t *testing.T) {
+func TestCountSeverities_NestedReport(t *testing.T) {
 	r := Report{
 		Data: map[string]interface{}{
 			"report": map[string]interface{}{
@@ -257,13 +257,12 @@ func TestExtractSummaryCounts_NestedReport(t *testing.T) {
 			},
 		},
 	}
-	c, h, m, l := extractSummaryCounts(r)
-	if c != 3 || h != 7 || m != 1 || l != 0 {
-		t.Fatalf("got c=%d h=%d m=%d l=%d", c, h, m, l)
+	if got := countSeverities(r); got != (SeverityTotals{Critical: 3, High: 7, Medium: 1, Low: 0}) {
+		t.Fatalf("got %+v", got)
 	}
 }
 
-func TestExtractSummaryCounts_FlatSummary(t *testing.T) {
+func TestCountSeverities_FlatSummary(t *testing.T) {
 	r := Report{
 		Data: map[string]interface{}{
 			"summary": map[string]interface{}{
@@ -274,17 +273,15 @@ func TestExtractSummaryCounts_FlatSummary(t *testing.T) {
 			},
 		},
 	}
-	c, h, m, l := extractSummaryCounts(r)
-	if c != 0 || h != 2 || m != 5 || l != 10 {
-		t.Fatalf("got c=%d h=%d m=%d l=%d", c, h, m, l)
+	if got := countSeverities(r); got != (SeverityTotals{Critical: 0, High: 2, Medium: 5, Low: 10}) {
+		t.Fatalf("got %+v", got)
 	}
 }
 
-func TestExtractSummaryCounts_NilData(t *testing.T) {
+func TestCountSeverities_NilData(t *testing.T) {
 	r := Report{}
-	c, h, m, l := extractSummaryCounts(r)
-	if c != 0 || h != 0 || m != 0 || l != 0 {
-		t.Fatal("expected all zeros for nil data")
+	if got := countSeverities(r); got != (SeverityTotals{Critical: 0, High: 0, Medium: 0, Low: 0}) {
+		t.Fatalf("got %+v", got)
 	}
 }
 

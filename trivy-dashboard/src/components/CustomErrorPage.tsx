@@ -1,6 +1,8 @@
 import type { ReactNode } from "react"
 import { Mail, ExternalLink, LifeBuoy } from "lucide-react"
 import { useCustomErrorPage } from "../lib/customErrorPage"
+import { Button } from "./ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card"
 
 /**
  * Renders the operator-configured error page when one is set (structured
@@ -18,39 +20,43 @@ export function ConfigErrorPage({
   items: { type: string; label: string; value: string }[]
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6">
-      <div className="w-full max-w-lg rounded-2xl border bg-card p-8 shadow-xl">
-        <div className="mb-4 flex items-center gap-3">
-          <div className="rounded-xl bg-primary/10 p-2.5">
-            <LifeBuoy className="h-6 w-6 text-primary" />
-          </div>
-          <h1 className="text-xl font-semibold">{title}</h1>
-        </div>
-        {message && <p className="mb-5 text-sm leading-relaxed text-muted-foreground">{message}</p>}
+    <main className="flex min-h-svh items-center justify-center bg-muted p-6">
+      <Card className="w-full max-w-lg">
+        <CardHeader>
+          <CardTitle>
+            <h1 className="flex items-center gap-2 text-xl">
+              <LifeBuoy className="h-5 w-5 shrink-0 text-primary" />
+              {title}
+            </h1>
+          </CardTitle>
+          {message && <CardDescription>{message}</CardDescription>}
+        </CardHeader>
         {items.length > 0 && (
-          <ul className="space-y-2.5">
+          <CardContent className="grid gap-2">
             {items.map((item, index) => (
-              <li key={`${item.type}-${item.value}-${index}`}>
+              <Button
+                key={`${item.type}-${item.value}-${index}`}
+                asChild
+                variant="outline"
+                className="justify-start"
+              >
                 <a
                   href={item.type === "email" ? `mailto:${item.value}` : item.value}
                   target={item.type === "link" ? "_blank" : undefined}
                   rel={item.type === "link" ? "noopener noreferrer" : undefined}
-                  className="flex items-center gap-2.5 rounded-xl border bg-background px-4 py-3 text-sm transition-colors hover:border-primary/30 hover:bg-muted/60"
                 >
-                  {item.type === "email" ? (
-                    <Mail className="h-4 w-4 shrink-0 text-primary" />
-                  ) : (
-                    <ExternalLink className="h-4 w-4 shrink-0 text-primary" />
-                  )}
-                  <span className="font-medium">{item.label}</span>
-                  <span className="ml-auto truncate text-muted-foreground">{item.value}</span>
+                  {item.type === "email" ? <Mail /> : <ExternalLink />}
+                  {item.label}
+                  <span className="ml-auto truncate font-normal text-muted-foreground">
+                    {item.value}
+                  </span>
                 </a>
-              </li>
+              </Button>
             ))}
-          </ul>
+          </CardContent>
         )}
-      </div>
-    </div>
+      </Card>
+    </main>
   )
 }
 
@@ -59,7 +65,7 @@ export function CustomErrorPageContent({ html }: { html: string }) {
   return (
     <div className="flex min-h-screen items-start justify-center overflow-auto bg-background p-4 sm:items-center sm:p-8">
       <iframe
-        className="h-[70vh] w-full max-w-2xl rounded-2xl border bg-card shadow-xl"
+        className="h-[70vh] w-full max-w-2xl rounded-lg border bg-card"
         title="Custom error page"
         sandbox=""
         referrerPolicy="no-referrer"

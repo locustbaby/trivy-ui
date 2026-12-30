@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"trivy-ui/auth"
@@ -208,7 +209,11 @@ func (r *Router) Setup(staticPath string) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	})
 
-	r.mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	if envEnabled("ENABLE_SWAGGER") {
+		r.mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	} else {
+		r.mux.Handle("/swagger/", http.NotFoundHandler())
+	}
 
 	r.mux.HandleFunc("/api/v1/error-page", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet && req.Method != http.MethodOptions {
@@ -241,15 +246,31 @@ func (r *Router) Setup(staticPath string) {
 	r.mux.HandleFunc("/readyz", r.handler.ReadinessCheck)
 
 	// 缓存统计端点
-	r.mux.HandleFunc("/api/cache/stats", r.handler.GetCacheStats)
+	if envEnabled("ENABLE_CACHE_STATS") {
+		r.mux.HandleFunc("/api/cache/stats", r.handler.GetCacheStats)
+	} else {
+		r.mux.Handle("/api/cache/stats", http.NotFoundHandler())
+	}
+
+	if r.handler.auth != nil && r.handler.auth.MCPEnabled() {
+		r.handler.registerMCP(r.mux)
+	} else {
+		r.mux.Handle(auth.MCPPath, http.NotFoundHandler())
+	}
 
 	r.mux.HandleFunc("/", SpaHandler(staticPath))
 
 }
 
+func envEnabled(name string) bool {
+	enabled, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv(name)))
+	return enabled
+}
+
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	path := req.URL.Path
-	public := path == "/healthz" || path == "/readyz" || path == "/error-page.html" || path == "/api/v1/error-page" || strings.HasPrefix(path, "/api/auth/") || strings.HasPrefix(path, "/api/v1/auth/") || (!strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/swagger/"))
+	// The MCP endpoint takes bearer tokens and never the session cookie.
+	public := path == auth.MCPPath || path == "/healthz" || path == "/readyz" || path == "/error-page.html" || path == "/api/v1/error-page" || strings.HasPrefix(path, "/api/auth/") || strings.HasPrefix(path, "/api/v1/auth/") || (!strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/swagger/"))
 	handler := http.Handler(r.mux)
 	if r.handler.auth != nil && r.handler.auth.IsEnabled() {
 		if !public {
