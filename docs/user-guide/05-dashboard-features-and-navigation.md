@@ -7,6 +7,7 @@ page. Every view has its own URL, so any page can be bookmarked or shared.
 
 - The menu at the top switches between clusters and shows the state of their data. It is hidden when there is only one.
 - **Overview** shows the totals of the cluster.
+- **Vulnerabilities** and **Images** look across all reports. Without a cluster selected, they cover all clusters.
 - **All namespaces** shows the reports of every namespace together.
 - **Cluster level** holds the reports that belong to no namespace: nodes, cluster roles and compliance.
 - **Namespaces** lists the namespaces that have reports, with the count of their worst severity. A filter
@@ -20,10 +21,24 @@ the top right sets a light or dark theme, or that of the system, and its colour.
 ![Cluster Overview](../images/user-guide/cluster-overview.png)
 
 - Findings of all report types by severity, how many of them are vulnerabilities, and their 30-day trend.
-  A vulnerability counts for every container that has it; the number *in images* counts every image once. The trend appears after two hourly records.
+  A vulnerability counts for every container that has it; the number *in images* counts every image once,
+  and *fixable* is how many of those a newer version of the package repairs. The trend appears after two hourly records.
 - **Top workloads** and **Top namespaces**: where to start. Select a row to open it.
 - **Report types**: the critical and high findings of each type, and how many of its reports are clean. Types without
   severities, such as an SBOM, only show how many reports there are.
+
+## Vulnerabilities
+
+Every vulnerability once, with the packages that have it and the number of containers and images it affects. Select one
+to see where it is and which version fixes it, and from there open the report of a container. Filter by severity or
+**Fixable**. The search covers IDs, titles, packages, images, workloads and namespaces.
+
+## Images
+
+Every scanned image once, with the workloads that run it. Select one to open its newest report.
+
+**CSV** on both pages downloads everything that matches the filters: for vulnerabilities a row for each affected package
+of each container, for images a row for each image.
 
 ## Reports
 

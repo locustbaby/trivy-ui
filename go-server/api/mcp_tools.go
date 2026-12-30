@@ -87,11 +87,46 @@ type mcpReportInput struct {
 	Limit      int      `json:"limit,omitempty" jsonschema:"50 by default, 100 at most"`
 }
 
+type mcpVulnerabilitiesInput struct {
+	Cluster    string   `json:"cluster,omitempty" jsonschema:"all clusters when empty"`
+	Namespaces []string `json:"namespaces,omitempty" jsonschema:"all namespaces when empty; _ for reports about the cluster itself"`
+	Search     string   `json:"search,omitempty" jsonschema:"part of an ID, title, package, image, resource, container or namespace"`
+	Severities []string `json:"severities,omitempty" jsonschema:"critical, high, medium, low or unknown; all when empty"`
+	Fixable    bool     `json:"fixable,omitempty" jsonschema:"only what a newer package version fixes"`
+	Page       int      `json:"page,omitempty" jsonschema:"starts at 1"`
+	PageSize   int      `json:"page_size,omitempty" jsonschema:"20 by default, 100 at most"`
+}
+
+type mcpVulnerabilities struct {
+	Total           int             `json:"total"`
+	Page            int             `json:"page"`
+	HasNext         bool            `json:"has_next"`
+	Vulnerabilities []Vulnerability `json:"vulnerabilities"`
+}
+
+type mcpVulnerabilityInput struct {
+	ID         string   `json:"id" jsonschema:"such as CVE-2024-1234"`
+	Cluster    string   `json:"cluster,omitempty" jsonschema:"all clusters when empty"`
+	Namespaces []string `json:"namespaces,omitempty" jsonschema:"all namespaces when empty; _ for reports about the cluster itself"`
+	Offset     int      `json:"offset,omitempty"`
+	Limit      int      `json:"limit,omitempty" jsonschema:"50 by default, 100 at most"`
+}
+
+type mcpVulnerabilityDetails struct {
+	VulnerabilityDetails
+	Total   int  `json:"total" jsonschema:"number of affected packages"`
+	HasNext bool `json:"has_next"`
+}
+
 func (m *mcpServer) addTools(server *mcp.Server) {
 	addReadTool(m, server, "list_clusters", "List clusters",
 		"Lists the clusters with their namespaces and report types. Call it first to learn the names that the other tools take.", m.listClusters)
 	addReadTool(m, server, "get_overview", "Get overview",
 		"Counts the findings by severity and report type for all clusters, one cluster or one namespace, and names the workloads, namespaces and clusters with the most critical ones.", m.getOverview)
+	addReadTool(m, server, "list_vulnerabilities", "List vulnerabilities",
+		"Lists every vulnerability once across reports, with the number of containers and images it affects, the worst first. Use it to find a CVE, or what a package or image is affected by.", m.listVulnerabilities)
+	addReadTool(m, server, "get_vulnerability", "Get vulnerability",
+		"Names the containers, images and packages that one vulnerability affects, with the version that fixes each.", m.getVulnerability)
 	addReadTool(m, server, "list_reports", "List reports",
 		"Lists reports with their finding counts, by default the most severe first. A report covers one container or one resource.", m.listReports)
 	addReadTool(m, server, "get_report", "Get report",
@@ -125,6 +160,37 @@ func (m *mcpServer) getOverview(ctx context.Context, input mcpOverviewInput) (Cl
 	var overview ClusterOverview
 	err := m.get(ctx, "/api/v1/overview", url.Values{"cluster": {input.Cluster}, "namespace": {input.Namespace}}, &overview)
 	return overview, err
+}
+
+func (m *mcpServer) listVulnerabilities(ctx context.Context, input mcpVulnerabilitiesInput) (mcpVulnerabilities, error) {
+	page := max(input.Page, 1)
+	query := url.Values{
+		"cluster": {input.Cluster}, "namespace": {strings.Join(input.Namespaces, ",")}, "search": {input.Search},
+		"severity": {strings.Join(input.Severities, ",")}, "fixable": {strconv.FormatBool(input.Fixable)},
+		"page": {strconv.Itoa(page)}, "pageSize": {strconv.Itoa(limitOr(input.PageSize, mcpDefaultReports))},
+	}
+	var found struct {
+		Total   int             `json:"total"`
+		HasNext bool            `json:"hasNext"`
+		Data    []Vulnerability `json:"data"`
+	}
+	if err := m.get(ctx, "/api/v1/vulnerabilities", query, &found); err != nil {
+		return mcpVulnerabilities{}, err
+	}
+	return mcpVulnerabilities{Total: found.Total, Page: page, HasNext: found.HasNext, Vulnerabilities: found.Data}, nil
+}
+
+func (m *mcpServer) getVulnerability(ctx context.Context, input mcpVulnerabilityInput) (mcpVulnerabilityDetails, error) {
+	var details VulnerabilityDetails
+	query := url.Values{"cluster": {input.Cluster}, "namespace": {strings.Join(input.Namespaces, ",")}}
+	if err := m.get(ctx, "/api/v1/vulnerabilities/"+url.PathEscape(input.ID), query, &details); err != nil {
+		return mcpVulnerabilityDetails{}, err
+	}
+	total := len(details.Affected)
+	start := min(max(input.Offset, 0), total)
+	end := min(start+limitOr(input.Limit, mcpDefaultFindings), total)
+	details.Affected = details.Affected[start:end]
+	return mcpVulnerabilityDetails{VulnerabilityDetails: details, Total: total, HasNext: end < total}, nil
 }
 
 func (m *mcpServer) listReports(ctx context.Context, input mcpReportsInput) (mcpReports, error) {
@@ -209,7 +275,7 @@ func describeReport(report Report) mcpReport {
 		ResourceKind: resourceField(report, resourceKindKey),
 		ResourceName: resourceField(report, resourceNameKey),
 		Container:    resourceField(report, containerNameKey),
-		Image:        strings.TrimPrefix(image, "/"),
+		Image:        image,
 		ScannedAt:    scanned,
 		Findings:     countSeverities(report),
 	}
@@ -242,7 +308,11 @@ func severityOf(entry map[string]any) string {
 }
 
 func severityRank(entry map[string]any) int {
-	if rank := slices.Index(severityOrder, strings.ToLower(severityOf(entry))); rank >= 0 {
+	return rankSeverity(severityOf(entry))
+}
+
+func rankSeverity(severity string) int {
+	if rank := slices.Index(severityOrder, strings.ToLower(severity)); rank >= 0 {
 		return rank
 	}
 	return len(severityOrder)

@@ -86,8 +86,10 @@ type Report struct {
 	Stale           bool        `json:"stale,omitempty"`
 	Data            interface{} `json:"data"`
 	Ref             ReportRef   `json:"ref"`
-	SortKey         string      `json:"-"`
-	UpdatedAt       time.Time   `json:"updated_at"`
+	// Vulnerabilities for the lists across reports. They come from the cluster after every start, not from the snapshot.
+	Findings  kubernetes.Findings `json:"-"`
+	SortKey   string              `json:"-"`
+	UpdatedAt time.Time           `json:"updated_at"`
 }
 
 type ReportRef struct {
@@ -1273,7 +1275,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		counts := countSeverities(report)
 		critical, high := counts.Critical, counts.High
 		overview.SeverityTotals.add(counts)
-		images.add(report, counts)
+		images.add(report)
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
 		if isRated(report) {

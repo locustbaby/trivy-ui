@@ -5,7 +5,7 @@ import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
 import { lazyWithReload } from "../lib/lazyWithReload"
 import { queries } from "../lib/queries"
-import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
+import { ALL_NAMESPACES, reportLink, useView, type Page, type View } from "../lib/useView"
 import { AppSidebar } from "./AppSidebar"
 import { CustomErrorPage } from "./CustomErrorPage"
 import { NamespacePage } from "./NamespacePage"
@@ -24,14 +24,39 @@ const FleetOverview = lazyWithReload(() =>
   import("./FleetOverview").then((module) => ({ default: module.FleetOverview })),
 )
 
+const VulnerabilitiesPage = lazyWithReload(() =>
+  import("./VulnerabilitiesPage").then((module) => ({ default: module.VulnerabilitiesPage })),
+)
+const VulnerabilityDetails = lazyWithReload(() =>
+  import("./VulnerabilityDetails").then((module) => ({ default: module.VulnerabilityDetails })),
+)
+const ImagesPage = lazyWithReload(() =>
+  import("./ImagesPage").then((module) => ({ default: module.ImagesPage })),
+)
+
+const PAGE_TITLES: Record<Page, string> = { vulnerabilities: "Vulnerabilities", images: "Images" }
+
 const isClusterLevel = (namespaces?: string[]) => namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
 
-function pageTitle(cluster?: string, namespaces?: string[], onlyCluster?: string): string {
+function pageTitle({ cluster, page, namespaces }: View, onlyCluster?: string): string {
+  if (page) return PAGE_TITLES[page]
   if (!cluster) return "All clusters"
   if (!namespaces) return onlyCluster ? "Overview" : cluster
   if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
   if (isClusterLevel(namespaces)) return "Cluster level"
   return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
+}
+
+/** A new page starts without the filters of the last one. */
+const START = {
+  page: undefined,
+  namespaces: undefined,
+  types: [],
+  search: "",
+  severities: [],
+  fixableOnly: false,
+  report: null,
+  vulnerability: undefined,
 }
 
 interface DashboardProps {
@@ -59,13 +84,20 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   }, [cluster, onlyCluster, update])
 
   const { by, ascending } = view.sort
-  const page = [cluster, selectedNamespaces, view.types, by, ascending].join("|")
+  const page = [
+    cluster,
+    view.page,
+    selectedNamespaces,
+    view.types,
+    view.severities,
+    by,
+    ascending,
+  ].join("|")
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])
 
-  const selectCluster = (name?: string) =>
-    update({ cluster: name, namespaces: undefined, types: [], search: "", report: null })
+  const selectCluster = (name?: string) => update({ ...START, cluster: name })
 
   // The selected types stay when moving between namespaces. Cluster-level
   // reports have types of their own.
@@ -75,10 +107,9 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
       target.namespaces !== undefined &&
       isClusterLevel(selectedNamespaces) === isClusterLevel(target.namespaces)
     update({
+      ...START,
       namespaces: target.namespaces,
       types: target.types ?? (sameLevel ? view.types : []),
-      search: "",
-      report: null,
     })
   }
 
@@ -107,13 +138,15 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         risks={overview.data?.vulnerable_namespaces ?? []}
         selectedCluster={cluster}
         selectedNamespaces={selectedNamespaces}
+        selectedPage={view.page}
         user={user}
         onLogout={onLogout}
         onSelectCluster={selectCluster}
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
+        onSelectPage={(target) => update({ ...START, page: target })}
       />
       <SidebarInset className="min-w-0">
-        <PageHeader title={pageTitle(cluster, selectedNamespaces, onlyCluster)}>
+        <PageHeader title={pageTitle(view, onlyCluster)}>
           {stale && (
             <Button variant="outline" size="sm" onClick={() => void stale.refetch()}>
               <TriangleAlert />
@@ -123,7 +156,11 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         </PageHeader>
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4 p-4 md:p-6">
           <Suspense fallback={<LoadingState />}>
-            {!cluster ? (
+            {view.page === "vulnerabilities" ? (
+              <VulnerabilitiesPage view={view} onUpdate={update} />
+            ) : view.page === "images" ? (
+              <ImagesPage view={view} onUpdate={update} />
+            ) : !cluster ? (
               <FleetOverview clusters={clusters.data} onSelectCluster={selectCluster} />
             ) : selectedNamespaces ? (
               <NamespacePage
@@ -159,6 +196,16 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
           </Suspense>
         </div>
       </SidebarInset>
+      {view.vulnerability && !view.report && (
+        <Suspense fallback={null}>
+          <VulnerabilityDetails
+            id={view.vulnerability}
+            cluster={cluster}
+            onClose={() => update({ vulnerability: undefined })}
+            onSelectReport={(report) => update({ report })}
+          />
+        </Suspense>
+      )}
       {view.report && (
         <Suspense fallback={null}>
           <ReportDetails

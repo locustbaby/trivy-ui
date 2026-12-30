@@ -10,6 +10,21 @@ func (t *SeverityTotals) add(other SeverityTotals) {
 	t.Unknown += other.Unknown
 }
 
+func (t *SeverityTotals) count(severity string) {
+	switch severity {
+	case "critical":
+		t.Critical++
+	case "high":
+		t.High++
+	case "medium":
+		t.Medium++
+	case "low":
+		t.Low++
+	default:
+		t.Unknown++
+	}
+}
+
 func (t SeverityTotals) any() bool {
 	return t != SeverityTotals{}
 }

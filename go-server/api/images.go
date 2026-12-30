@@ -1,6 +1,10 @@
 package api
 
 import (
+	"cmp"
+	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -8,23 +12,24 @@ import (
 type ImageTotals struct {
 	Count int `json:"count"`
 	SeverityTotals
+	Fixable SeverityTotals `json:"fixable"`
 }
 
 type scannedImage struct {
 	reference string
-	counts    SeverityTotals
+	report    Report
 	scanned   time.Time
 }
 
-// imageCounter counts each image once. Several containers can run one image, and each has a report.
+// imageCounter groups reports by image. Several containers can run one image, and each has a report.
 // Some reports of an image lack its digest, so a digest found in one report holds for its reference.
 type imageCounter struct {
 	scans   []scannedImage
 	digests map[string]string
 }
 
-func (c *imageCounter) add(report Report, counts SeverityTotals) {
-	if !strings.Contains(strings.ToLower(report.Type), "vulnerabilityreports") {
+func (c *imageCounter) add(report Report) {
+	if !listsVulnerabilities(report) {
 		return
 	}
 	reference, digest := imageOf(report)
@@ -37,23 +42,43 @@ func (c *imageCounter) add(report Report, counts SeverityTotals) {
 		}
 		c.digests[reference] = digest
 	}
-	c.scans = append(c.scans, scannedImage{reference: reference, counts: counts, scanned: scannedAt(report)})
+	c.scans = append(c.scans, scannedImage{reference: reference, report: report, scanned: scannedAt(report)})
 }
 
-func (c *imageCounter) totals() ImageTotals {
-	newest := map[string]scannedImage{}
+// images returns the scans of each image, the newest first.
+func (c *imageCounter) images() map[string][]scannedImage {
+	images := map[string][]scannedImage{}
 	for _, scan := range c.scans {
 		image := scan.reference
 		if digest := c.digests[image]; digest != "" {
 			image = digest
 		}
-		if known, ok := newest[image]; !ok || scan.scanned.After(known.scanned) {
-			newest[image] = scan
-		}
+		images[image] = append(images[image], scan)
 	}
-	totals := ImageTotals{Count: len(newest)}
-	for _, scan := range newest {
-		totals.add(scan.counts)
+	for _, scans := range images {
+		slices.SortFunc(scans, func(a, b scannedImage) int {
+			return cmp.Or(b.scanned.Compare(a.scanned), cmp.Compare(reportOrder(a.report), reportOrder(b.report)))
+		})
+	}
+	return images
+}
+
+func (c *imageCounter) totals() ImageTotals {
+	images := c.images()
+	totals := ImageTotals{Count: len(images)}
+	for _, scans := range images {
+		totals.add(countSeverities(scans[0].report))
+		totals.Fixable.add(countFixable(scans[0].report))
+	}
+	return totals
+}
+
+func countFixable(report Report) SeverityTotals {
+	var totals SeverityTotals
+	for _, handle := range report.Findings {
+		if finding := handle.Value(); finding.Fixed != "" {
+			totals.count(finding.Severity)
+		}
 	}
 	return totals
 }
@@ -72,5 +97,98 @@ func imageOf(report Report) (reference, digest string) {
 	if tag == "" && digest != "" {
 		return digest, digest
 	}
-	return server + "/" + repository + ":" + tag, digest
+	return strings.TrimPrefix(server+"/"+repository+":"+tag, "/"), digest
+}
+
+// ImageSummary counts the vulnerabilities of an image once, however many containers run it.
+type ImageSummary struct {
+	Image  string `json:"image"`
+	Digest string `json:"digest,omitempty"`
+	SeverityTotals
+	Fixable    SeverityTotals `json:"fixable"`
+	Containers int            `json:"containers"`
+	UsedBy     []string       `json:"used_by"`
+	ScannedAt  string         `json:"scanned_at,omitempty"`
+	// The newest report of the image.
+	Report ReportRef `json:"report"`
+}
+
+// GetImages godoc
+// @Summary List images
+// @Description Every scanned image once, with its vulnerabilities and the resources that run it
+// @Tags images
+// @Produce json
+// @Param cluster query string false "Cluster name"
+// @Param namespace query string false "Namespaces, separated by commas"
+// @Param search query string false "Part of the image, resource, container or namespace"
+// @Param page query int false "Page, from 1"
+// @Param pageSize query int false "Images per page, at most 200"
+// @Param format query string false "csv for all matches as a file"
+// @Success 200 {object} Response
+// @Router /api/v1/images [get]
+func (h *Handler) GetImages(w http.ResponseWriter, r *http.Request) {
+	query := readVulnerabilityQuery(r)
+	var counter imageCounter
+	for _, report := range h.vulnerabilityReports(query) {
+		counter.add(report)
+	}
+	images := make([]ImageSummary, 0, len(counter.scans))
+	for _, scans := range counter.images() {
+		if image, ok := summarizeImage(scans, counter.digests, query.search); ok {
+			images = append(images, image)
+		}
+	}
+	slices.SortFunc(images, func(a, b ImageSummary) int {
+		return cmp.Or(
+			cmp.Compare(b.Critical, a.Critical), cmp.Compare(b.High, a.High), cmp.Compare(b.Medium, a.Medium),
+			cmp.Compare(b.Low, a.Low), cmp.Compare(b.Unknown, a.Unknown), cmp.Compare(a.Image, b.Image),
+		)
+	})
+	if wantsCSV(r) {
+		writeCSV(w, "images", imageColumns, func(yield func([]string) bool) {
+			for _, image := range images {
+				if !yield(image.row()) {
+					return
+				}
+			}
+		})
+		return
+	}
+	writeJSON(w, http.StatusOK, Response{Code: CodeSuccess, Message: "Success", Data: pageOf(h, r, images)})
+}
+
+func summarizeImage(scans []scannedImage, digests map[string]string, search string) (ImageSummary, bool) {
+	newest := scans[0]
+	image := ImageSummary{
+		Image: newest.reference, Digest: digests[newest.reference],
+		SeverityTotals: countSeverities(newest.report), Fixable: countFixable(newest.report),
+		Containers: len(scans), Report: newest.report.Ref,
+	}
+	image.ScannedAt, _ = reportBody(newest.report)["updateTimestamp"].(string)
+	matches := containsFold(image.Digest, search)
+	for _, scan := range scans {
+		matches = matches || scanMatches(scan.report, scan.reference, search)
+		if name := resourceField(scan.report, resourceNameKey); name != "" {
+			image.UsedBy = append(image.UsedBy, strings.TrimPrefix(scan.report.Namespace+"/"+name, "/"))
+		}
+	}
+	slices.Sort(image.UsedBy)
+	image.UsedBy = slices.Compact(image.UsedBy)
+	return image, matches
+}
+
+var imageColumns = []string{
+	"image", "digest", "critical", "high", "medium", "low", "unknown",
+	"fixable_critical", "fixable_high", "fixable_medium", "fixable_low", "fixable_unknown",
+	"containers", "used_by", "scanned_at",
+}
+
+func (i ImageSummary) row() []string {
+	row := []string{i.Image, i.Digest}
+	for _, counts := range []SeverityTotals{i.SeverityTotals, i.Fixable} {
+		for _, count := range []int{counts.Critical, counts.High, counts.Medium, counts.Low, counts.Unknown} {
+			row = append(row, strconv.Itoa(count))
+		}
+	}
+	return append(row, strconv.Itoa(i.Containers), strings.Join(i.UsedBy, " "), i.ScannedAt)
 }

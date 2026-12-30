@@ -4,9 +4,14 @@ import { CLUSTER_SCOPED_NAMESPACE, SORT_KEYS, type ReportRef, type ReportSort } 
 
 export const ALL_NAMESPACES = "*"
 
+/** The pages that list something other than reports. */
+const PAGES = ["vulnerabilities", "images"] as const
+export type Page = (typeof PAGES)[number]
+
 /** The page is described by the URL alone, so every view can be shared as a link. */
 export interface View {
   cluster?: string
+  page?: Page
   /** Absent on the overview, ["*"] for all namespaces, ["_"] for cluster-level reports. */
   namespaces?: string[]
   /** Empty when all types are shown together. */
@@ -15,6 +20,10 @@ export interface View {
   issuesOnly: boolean
   sort: ReportSort
   report?: ReportRef
+  severities: string[]
+  fixableOnly: boolean
+  /** The ID of the open vulnerability. */
+  vulnerability?: string
 }
 
 const DEFAULT_SORT: ReportSort = { by: "critical", ascending: false }
@@ -34,9 +43,15 @@ function readView(params: URLSearchParams): View {
   if (namespaces.length === 0 && types.length > 0) {
     namespaces = [types[0].startsWith("cluster") ? CLUSTER_SCOPED_NAMESPACE : ALL_NAMESPACES]
   }
+  // Only a page across all clusters names the cluster of the report.
+  const reportCluster = params.get("reportCluster") ?? cluster
   const reportNamespace = params.get("reportNamespace") ?? namespaces[0] ?? ""
   return {
     cluster,
+    page: PAGES.find((page) => page === params.get("view")),
+    severities: split(params.get("severity")),
+    fixableOnly: params.get("fixable") === "true",
+    vulnerability: params.get("vulnerability") ?? undefined,
     namespaces: namespaces.length > 0 ? namespaces : undefined,
     types,
     search: params.get("search") ?? "",
@@ -46,9 +61,9 @@ function readView(params: URLSearchParams): View {
       ascending: params.get("order") === "asc",
     },
     report:
-      cluster && reportName && reportType
+      reportCluster && reportName && reportType
         ? {
-            cluster,
+            cluster: reportCluster,
             type: reportType,
             namespace: reportNamespace === CLUSTER_SCOPED_NAMESPACE ? "" : reportNamespace,
             name: reportName,
@@ -61,13 +76,18 @@ function writeView(view: View): URLSearchParams {
   const params = new URLSearchParams()
   const set = (key: string, value: string | undefined) => value && params.set(key, value)
   set("cluster", view.cluster)
+  set("view", view.page)
   set("namespace", view.namespaces?.join(","))
   set("type", view.types.join(","))
   set("search", view.search)
+  set("severity", view.severities.join(","))
+  set("fixable", view.fixableOnly ? "true" : undefined)
+  set("vulnerability", view.vulnerability)
   set("showAll", view.issuesOnly ? "false" : undefined)
   set("sort", view.sort.by === DEFAULT_SORT.by ? undefined : view.sort.by)
   set("order", view.sort.ascending ? "asc" : undefined)
   if (view.report) {
+    set("reportCluster", view.report.cluster === view.cluster ? undefined : view.report.cluster)
     set("reportType", view.report.type)
     set("reportNamespace", view.report.namespace || CLUSTER_SCOPED_NAMESPACE)
     set("report", view.report.name)
@@ -84,6 +104,8 @@ export function reportLink(report: ReportRef): string {
     search: "",
     issuesOnly: false,
     sort: DEFAULT_SORT,
+    severities: [],
+    fixableOnly: false,
     report,
   }).toString()
   return url.toString()

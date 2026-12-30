@@ -1,19 +1,16 @@
-import { useCallback, useMemo } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { type Report, type ReportListQuery, type ReportRef, type ReportSort } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { scannedName, summarizeReport } from "../lib/reportSummary"
 import { SEVERITIES, severityColumn } from "../lib/severity"
 import { queries } from "../lib/queries"
-import { cn, timeAgo } from "../lib/utils"
+import { timeAgo } from "../lib/utils"
+import { GrowingTable } from "./GrowingTable"
 import { LinkRow } from "./LinkRow"
-import { LoadMore } from "./LoadMore"
 import { SeverityCells } from "./Severity"
 import { SortHead } from "./SortHead"
-import { EmptyState, ErrorState, LoadingState } from "./States"
 import { TypeIcon } from "./TypeIcon"
-import { Card } from "./ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table"
+import { TableCell } from "./ui/table"
 
 const TIME_COLUMN = "hidden w-28 whitespace-nowrap text-right text-muted-foreground lg:table-cell"
 
@@ -69,75 +66,33 @@ interface ReportsListProps {
 }
 
 export function ReportsList({ query, showNamespace, onSort, onSelectReport }: ReportsListProps) {
-  const {
-    data,
-    error,
-    refetch,
-    isPlaceholderData,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteQuery(queries.reports(query))
-
-  // A report that moved between pages while they were read appears once.
-  const reports = useMemo(
-    () => [
-      ...new Map(
-        data?.pages.flatMap((page) => page.data).map((report) => [reportKey(report), report]),
-      ).values(),
-    ],
-    [data],
-  )
-
-  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
-
-  if (!data) {
-    return error ? (
-      <ErrorState message={error.message} onRetry={() => void refetch()} />
-    ) : (
-      <LoadingState />
-    )
-  }
-  const { total } = data.pages[0]
-  if (total === 0) return <EmptyState>No reports match this selection</EmptyState>
-
   return (
-    <Card
-      className={cn(
-        "p-2 transition-opacity [&>div]:overflow-visible",
-        isPlaceholderData && "opacity-50",
-      )}
-    >
-      <Table>
-        <TableHeader className="sticky top-14 z-10 bg-card shadow-sm">
-          <TableRow>
-            <TableHead>{total.toLocaleString()} reports</TableHead>
-            {SEVERITIES.map((severity) => (
-              <SortHead
-                key={severity}
-                column={severity}
-                sort={query.sort}
-                onSort={onSort}
-                className={severityColumn(severity)}
-              />
-            ))}
-            <SortHead column="scanned" sort={query.sort} onSort={onSort} className={TIME_COLUMN} />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {reports.map((report) => (
-            <ReportRow
-              key={reportKey(report)}
-              report={report}
-              showNamespace={showNamespace}
-              onSelect={onSelectReport}
+    <GrowingTable
+      label="reports"
+      list={useInfiniteQuery(queries.reports(query))}
+      heads={
+        <>
+          {SEVERITIES.map((severity) => (
+            <SortHead
+              key={severity}
+              column={severity}
+              sort={query.sort}
+              onSort={onSort}
+              className={severityColumn(severity)}
             />
           ))}
-        </TableBody>
-      </Table>
-      {hasNextPage && (
-        <LoadMore onVisible={isFetchingNextPage || isPlaceholderData ? undefined : loadMore} />
+          <SortHead column="scanned" sort={query.sort} onSort={onSort} className={TIME_COLUMN} />
+        </>
+      }
+      rowKey={reportKey}
+      row={(report) => (
+        <ReportRow
+          key={reportKey(report)}
+          report={report}
+          showNamespace={showNamespace}
+          onSelect={onSelectReport}
+        />
       )}
-    </Card>
+    />
   )
 }

@@ -37,7 +37,7 @@ function SeverityIcon({ severity }: { severity: FindingSeverity }) {
 
 /**
  * Totals cover every report type and count an image once per container, so each says how many are
- * vulnerabilities, and how many of those remain with every image counted once.
+ * vulnerabilities, and how many of those remain and can be fixed with every image counted once.
  */
 export function SeverityCards({ overview }: { overview: ClusterOverview }) {
   const { severity_totals: totals, scan_types_breakdown: types, images } = overview
@@ -65,6 +65,9 @@ export function SeverityCards({ overview }: { overview: ClusterOverview }) {
               <p className="text-xs">
                 {images[severity].toLocaleString()} in {images.count.toLocaleString()} images
               </p>
+            )}
+            {images.fixable[severity] > 0 && (
+              <p className="text-xs">{images.fixable[severity].toLocaleString()} fixable</p>
             )}
           </CardContent>
         </Card>
