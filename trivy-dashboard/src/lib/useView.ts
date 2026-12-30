@@ -43,6 +43,8 @@ function readView(params: URLSearchParams): View {
   if (namespaces.length === 0 && types.length > 0) {
     namespaces = [types[0].startsWith("cluster") ? CLUSTER_SCOPED_NAMESPACE : ALL_NAMESPACES]
   }
+  // Only a page across all clusters names the cluster of the report.
+  const reportCluster = params.get("reportCluster") ?? cluster
   const reportNamespace = params.get("reportNamespace") ?? namespaces[0] ?? ""
   return {
     cluster,
@@ -59,9 +61,9 @@ function readView(params: URLSearchParams): View {
       ascending: params.get("order") === "asc",
     },
     report:
-      cluster && reportName && reportType
+      reportCluster && reportName && reportType
         ? {
-            cluster,
+            cluster: reportCluster,
             type: reportType,
             namespace: reportNamespace === CLUSTER_SCOPED_NAMESPACE ? "" : reportNamespace,
             name: reportName,
@@ -85,6 +87,7 @@ function writeView(view: View): URLSearchParams {
   set("sort", view.sort.by === DEFAULT_SORT.by ? undefined : view.sort.by)
   set("order", view.sort.ascending ? "asc" : undefined)
   if (view.report) {
+    set("reportCluster", view.report.cluster === view.cluster ? undefined : view.report.cluster)
     set("reportType", view.report.type)
     set("reportNamespace", view.report.namespace || CLUSTER_SCOPED_NAMESPACE)
     set("report", view.report.name)

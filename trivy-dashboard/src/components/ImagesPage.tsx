@@ -51,7 +51,7 @@ export function ImagesPage({ view, onUpdate }: ImagesPageProps) {
             title={item.image}
             hint={item.image}
             detail={item.used_by?.join(", ")}
-            onClick={() => onUpdate({ cluster: item.report.cluster, report: item.report })}
+            onClick={() => onUpdate({ report: item.report })}
           >
             <SeverityCells counts={item} />
             <TableCell className={WIDE}>{fixableCount(item).toLocaleString()}</TableCell>

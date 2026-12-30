@@ -202,7 +202,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
             id={view.vulnerability}
             cluster={cluster}
             onClose={() => update({ vulnerability: undefined })}
-            onSelectReport={(report) => update({ cluster: report.cluster, report })}
+            onSelectReport={(report) => update({ report })}
           />
         </Suspense>
       )}
