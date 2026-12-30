@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	cryptorand "crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"math/rand"
 	"os"
@@ -1165,53 +1168,59 @@ func readCacheSnapshot(path string, maxBytes int64) ([]byte, error) {
 	return io.ReadAll(file)
 }
 
-func writePrivateAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0750); err != nil {
-		return fmt.Errorf("create cache directory: %w", err)
+// openDataDir opens the directory of the snapshots and creates it when it is missing.
+func openDataDir(dir string) (*os.Root, error) {
+	root, err := os.OpenRoot(dir)
+	if !errors.Is(err, fs.ErrNotExist) || filepath.Dir(dir) == dir {
+		return root, err
 	}
-	tmp, err := os.CreateTemp(dir, ".trivy-ui-*.tmp")
+	parent, err := openDataDir(filepath.Dir(dir))
+	if err != nil {
+		return nil, err
+	}
+	defer parent.Close()
+	name := filepath.Base(dir)
+	if err := parent.Mkdir(name, 0750); err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, err
+	}
+	return parent.OpenRoot(name)
+}
+
+func writePrivateAtomic(path string, data []byte) (err error) {
+	root, err := openDataDir(filepath.Dir(path))
+	if err != nil {
+		return fmt.Errorf("open cache directory: %w", err)
+	}
+	defer root.Close()
+
+	tmpName := ".trivy-ui-" + cryptorand.Text() + ".tmp"
+	tmp, err := root.OpenFile(tmpName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	cleanup := func() {
-		_ = tmp.Close()
-		_ = os.Remove(tmpName)
-	}
-	if err := tmp.Chmod(0600); err != nil {
-		cleanup()
-		return err
-	}
+	defer func() {
+		if err != nil {
+			_ = tmp.Close()
+			_ = root.Remove(tmpName)
+		}
+	}()
 	if _, err := tmp.Write(data); err != nil {
-		cleanup()
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
-		cleanup()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmpName)
 		return err
 	}
-	if err := os.Rename(tmpName, path); err != nil {
-		_ = os.Remove(tmpName)
+	if err := root.Rename(tmpName, filepath.Base(path)); err != nil {
 		return err
 	}
-	directory, err := os.Open(dir)
+	directory, err := root.Open(".")
 	if err != nil {
 		return err
 	}
-	syncErr := directory.Sync()
-	closeErr := directory.Close()
-	if syncErr != nil {
-		return syncErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	return nil
+	return errors.Join(directory.Sync(), directory.Close())
 }
 
 func getCache() *Cache {

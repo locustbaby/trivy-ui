@@ -3,8 +3,9 @@ package auth
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
+
+	"trivy-ui/utils"
 
 	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
@@ -35,7 +36,7 @@ type FileStore struct {
 const dummyPasswordHash = "$2b$12$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
 
 func LoadFileStore(path string) (*FileStore, error) {
-	data, err := os.ReadFile(path)
+	data, err := utils.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read auth config %q: %w", path, err)
 	}

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -8,10 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 	"sync"
+
+	"trivy-ui/utils"
 
 	"github.com/casbin/casbin/v3"
 	"github.com/casbin/casbin/v3/model"
@@ -75,12 +77,11 @@ type Policy struct {
 }
 
 func loadPolicyFile(path string) (policyRules, error) {
-	file, err := os.Open(path)
+	data, err := utils.ReadFile(path)
 	if err != nil {
 		return policyRules{}, fmt.Errorf("read auth policy %q: %w", path, err)
 	}
-	defer file.Close()
-	rules, err := parsePolicy(file)
+	rules, err := parsePolicy(bytes.NewReader(data))
 	if err != nil {
 		return policyRules{}, fmt.Errorf("parse auth policy %q: %w", path, err)
 	}
