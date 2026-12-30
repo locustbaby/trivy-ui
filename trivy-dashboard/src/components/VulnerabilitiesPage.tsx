@@ -14,6 +14,7 @@ import { Badge } from "./ui/badge"
 import { TableCell, TableHead } from "./ui/table"
 import { Toggle } from "./ui/toggle"
 
+const PACKAGE = "hidden min-w-48 max-w-48 truncate lg:table-cell"
 const NUMBER = "hidden w-28 text-right tabular-nums md:table-cell"
 
 interface VulnerabilitiesPageProps {
@@ -69,6 +70,7 @@ export function VulnerabilitiesPage({ view, onUpdate }: VulnerabilitiesPageProps
         list={list}
         heads={
           <>
+            <TableHead className={PACKAGE}>Package</TableHead>
             <TableHead className="w-24 text-center">Severity</TableHead>
             <TableHead className="w-20 text-center">Fixable</TableHead>
             <TableHead className={NUMBER}>Containers</TableHead>
@@ -80,9 +82,12 @@ export function VulnerabilitiesPage({ view, onUpdate }: VulnerabilitiesPageProps
           <LinkRow
             key={id}
             title={id}
-            detail={[packages.join(", "), title].filter(Boolean).join(" · ")}
+            detail={title}
             onClick={() => onUpdate({ vulnerability: id })}
           >
+            <TableCell className={cn(PACKAGE, "font-mono text-xs")} title={packages.join(", ")}>
+              {packages.join(", ")}
+            </TableCell>
             <TableCell className="text-center">
               <Badge variant="outline" className={cn("capitalize", severityBadge(severity))}>
                 {severity}

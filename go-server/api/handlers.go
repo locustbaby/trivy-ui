@@ -175,10 +175,9 @@ type NamespaceSummary struct {
 }
 
 type ClusterOverview struct {
-	TotalReports   int            `json:"total_reports"`
-	SeverityTotals SeverityTotals `json:"severity_totals"`
-	// Vulnerabilities with every image counted once, however many containers run it.
-	Images                 ImageTotals              `json:"images"`
+	TotalReports           int                      `json:"total_reports"`
+	SeverityTotals         SeverityTotals           `json:"severity_totals"`
+	Vulnerabilities        VulnerabilityTotals      `json:"vulnerabilities"`
 	ScanTypesBreakdown     map[string]TypeBreakdown `json:"scan_types_breakdown"`
 	TopVulnerableWorkloads []WorkloadSummary        `json:"top_vulnerable_workloads"`
 	VulnerableClusters     []ClusterSummary         `json:"vulnerable_clusters,omitempty"`
@@ -1266,7 +1265,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 	nsScores := make(map[string]*NamespaceSummary)
 	clusterScores := make(map[string]*ClusterSummary)
 	matches := filter.matcher()
-	images := imageCounter{}
+	var scans []Report
 	for _, report := range h.reportSummaries() {
 		if !matches(report) || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
@@ -1275,7 +1274,9 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		counts := countSeverities(report)
 		critical, high := counts.Critical, counts.High
 		overview.SeverityTotals.add(counts)
-		images.add(report)
+		if listsVulnerabilities(report) {
+			scans = append(scans, report)
+		}
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
 		if isRated(report) {
@@ -1307,7 +1308,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		clusterScores[report.Cluster].Critical += critical
 		clusterScores[report.Cluster].High += high
 	}
-	overview.Images = images.totals()
+	overview.Vulnerabilities = totalVulnerabilities(scans)
 	overview.TopVulnerableWorkloads = topWorkloads(workloadScores)
 	if filter.cluster == "" {
 		for _, cluster := range clusterScores {

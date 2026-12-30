@@ -17,6 +17,7 @@ import {
 } from "@/lib/severity"
 import { cn } from "@/lib/utils"
 import { Badge } from "./ui/badge"
+import { Button } from "./ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
 import { TableCell, TableHead } from "./ui/table"
 
@@ -35,16 +36,14 @@ function SeverityIcon({ severity }: { severity: FindingSeverity }) {
   return <Icon className={cn("h-5 w-5", severityText(severity))} />
 }
 
-/**
- * Totals cover every report type and count an image once per container, so each says how many are
- * vulnerabilities, and how many of those remain and can be fixed with every image counted once.
- */
-export function SeverityCards({ overview }: { overview: ClusterOverview }) {
-  const { severity_totals: totals, scan_types_breakdown: types, images } = overview
-  const vulnerabilities = (severity: FindingSeverity) =>
-    Object.entries(types)
-      .filter(([type]) => type.includes("vulnerabilityreports"))
-      .reduce((sum, [, counts]) => sum + counts[severity], 0)
+interface SeverityCardsProps {
+  overview: ClusterOverview
+  onSelectVulnerabilities: (severity: FindingSeverity) => void
+}
+
+/** The large number covers every report type; the link counts each vulnerability once, like the page it opens. */
+export function SeverityCards({ overview, onSelectVulnerabilities }: SeverityCardsProps) {
+  const { severity_totals: totals, vulnerabilities } = overview
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
       {SEVERITIES.map((severity) => (
@@ -60,14 +59,16 @@ export function SeverityCards({ overview }: { overview: ClusterOverview }) {
             <div className={cn("text-2xl font-bold tabular-nums", severityText(severity))}>
               {totals[severity].toLocaleString()}
             </div>
-            <p className="text-xs">{vulnerabilities(severity).toLocaleString()} vulnerabilities</p>
-            {images.count > 0 && (
-              <p className="text-xs">
-                {images[severity].toLocaleString()} in {images.count.toLocaleString()} images
-              </p>
-            )}
-            {images.fixable[severity] > 0 && (
-              <p className="text-xs">{images.fixable[severity].toLocaleString()} fixable</p>
+            {vulnerabilities[severity] > 0 && (
+              <Button
+                variant="link"
+                className="h-auto whitespace-normal p-0 text-left text-xs font-normal text-foreground underline"
+                onClick={() => onSelectVulnerabilities(severity)}
+              >
+                {vulnerabilities[severity].toLocaleString()} vulnerabilities
+                <br />
+                {vulnerabilities.fixable[severity].toLocaleString()} fixable
+              </Button>
             )}
           </CardContent>
         </Card>

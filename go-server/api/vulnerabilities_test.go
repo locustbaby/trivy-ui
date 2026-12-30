@@ -114,6 +114,36 @@ func TestGetVulnerability(t *testing.T) {
 	}
 }
 
+func TestGetVulnerabilities_FiltersKeepTheCounts(t *testing.T) {
+	finding := func(severity, fixed string) unique.Handle[kubernetes.Finding] {
+		return unique.Make(kubernetes.Finding{ID: "CVE-2024-1", Severity: severity, Package: "ssh", Installed: "1", Fixed: fixed})
+	}
+	items := map[string]interface{}{}
+	for name, handle := range map[string]unique.Handle[kubernetes.Finding]{"a": finding("critical", ""), "b": finding("low", "2")} {
+		ref := ReportRef{Cluster: "prod", Namespace: "team-a", Type: "vulnerabilityreports", Name: name}
+		items[reportKey(ref.Cluster, ref.Namespace, ref.Type, name)] = Report{
+			Cluster: ref.Cluster, Namespace: ref.Namespace, Type: ref.Type, Name: name, Ref: ref, Findings: kubernetes.Findings{handle},
+		}
+	}
+	cache := &reportItemsCache{items: items}
+	h := NewHandler(nil, cache, nil, NewQueryService(cache), nil, nil, nil)
+	for _, query := range []string{"", "?fixable=true"} {
+		var got struct{ Data []Vulnerability }
+		decodeData(t, getAs(t, everywhere, "/api/v1/vulnerabilities"+query, h.GetVulnerabilities), &got)
+		if len(got.Data) != 1 || got.Data[0].Severity != "critical" || got.Data[0].Containers != 2 {
+			t.Errorf("%q: %+v", query, got.Data)
+		}
+	}
+	rows, err := csv.NewReader(getAs(t, everywhere, "/api/v1/vulnerabilities?fixable=true&format=csv", h.GetVulnerabilities).Body).ReadAll()
+	if err != nil || len(rows) != 2 || rows[1][11] != "2" {
+		t.Errorf("rows = %v, %v; want only the package that can be fixed", rows, err)
+	}
+	totals := h.getOverviewForScope(overviewFilter{}, auth.NewAccessSnapshot(auth.UnrestrictedScope(), auth.UnrestrictedScope())).Vulnerabilities
+	if want := (VulnerabilityTotals{SeverityTotals: SeverityTotals{Critical: 1}, Fixable: SeverityTotals{Critical: 1}}); totals != want {
+		t.Errorf("overview = %+v, want %+v", totals, want)
+	}
+}
+
 func TestGetVulnerabilities_CSV(t *testing.T) {
 	recorder := getAs(t, everywhere, "/api/v1/vulnerabilities?format=csv&pageSize=1", vulnerabilityHandler().GetVulnerabilities)
 	rows, err := csv.NewReader(recorder.Body).ReadAll()
@@ -137,7 +167,7 @@ func TestGetImages(t *testing.T) {
 		t.Fatalf("images = %+v", got.Data)
 	}
 	image := got.Data[0]
-	if image.Image != "shop/web:1" || image.Containers != 2 || image.Fixable.High == 0 || strings.Join(image.UsedBy, " ") != "team-a/web-app team-a/worker-app" {
+	if image.Image != "shop/web:1" || image.Name != "shop/web:1" || strings.Join(image.Clusters, " ") != "prod" || image.Containers != 2 || image.Fixable.High == 0 || strings.Join(image.UsedBy, " ") != "team-a/web-app team-a/worker-app" {
 		t.Errorf("image = %+v", image)
 	}
 	decodeData(t, getAs(t, everywhere, "/api/v1/images?search=search-app", vulnerabilityHandler().GetImages), &got)

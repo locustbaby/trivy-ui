@@ -15,8 +15,13 @@ import { FindingItem } from "./FindingItem"
 /** A report can hold thousands of entries; the rest follows while scrolling. */
 const PAGE = 100
 
-export function FindingsList({ label, items, empty }: Findings) {
-  const [search, setSearch] = useState("")
+export function FindingsList({
+  label,
+  items,
+  empty,
+  initialSearch = "",
+}: Findings & { initialSearch?: string }) {
+  const [search, setSearch] = useState(initialSearch)
   const [groups, setGroups] = useState<string[]>([])
   const [fixableOnly, setFixableOnly] = useState(false)
   const [open, setOpen] = useState<string[]>([])

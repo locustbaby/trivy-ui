@@ -97,6 +97,9 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
     window.scrollTo(0, 0)
   }, [page])
 
+  const openVulnerabilities = (severity: string) =>
+    update({ ...START, page: "vulnerabilities", severities: [severity] })
+
   const selectCluster = (name?: string) => update({ ...START, cluster: name })
 
   // The selected types stay when moving between namespaces. Cluster-level
@@ -161,7 +164,11 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
             ) : view.page === "images" ? (
               <ImagesPage view={view} onUpdate={update} />
             ) : !cluster ? (
-              <FleetOverview clusters={clusters.data} onSelectCluster={selectCluster} />
+              <FleetOverview
+                clusters={clusters.data}
+                onSelectCluster={selectCluster}
+                onSelectVulnerabilities={openVulnerabilities}
+              />
             ) : selectedNamespaces ? (
               <NamespacePage
                 key={cluster}
@@ -181,6 +188,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                 overview={overview.data}
                 error={overview.error?.message}
                 onRetry={() => void overview.refetch()}
+                onSelectVulnerabilities={openVulnerabilities}
                 onSelectNamespace={(name) =>
                   openPage({ namespaces: [name || CLUSTER_SCOPED_NAMESPACE] })
                 }
@@ -215,6 +223,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
             cluster={view.report.cluster}
             namespace={view.report.namespace}
             isSingleClusterMode={clusters.data.length <= 1}
+            byImage={view.page !== undefined}
+            search={view.vulnerability}
             onClose={() => update({ report: null })}
             shareUrl={window.location.href}
           />

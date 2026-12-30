@@ -48,9 +48,11 @@ export function ImagesPage({ view, onUpdate }: ImagesPageProps) {
         row={(item) => (
           <LinkRow
             key={item.digest || item.image}
-            title={item.image}
+            title={item.name || item.image}
             hint={item.image}
-            detail={item.used_by?.join(", ")}
+            detail={[!view.cluster && item.clusters.join(", "), item.used_by?.join(", ")]
+              .filter(Boolean)
+              .join(" · ")}
             onClick={() => onUpdate({ report: item.report })}
           >
             <SeverityCells counts={item} />
