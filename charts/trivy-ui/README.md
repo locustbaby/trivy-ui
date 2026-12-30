@@ -306,7 +306,7 @@ tolerations:
 |-----------|-------------|---------|
 | `replicaCount` | Number of replicas | `1` |
 | `image.repository` | Image repository | `locustbaby/trivy-ui` |
-| `image.tag` | Image tag | `v0.0.5` |
+| `image.tag` | Image tag | `v0.0.6` |
 | `image.pullPolicy` | Image pull policy | `IfNotPresent` |
 | `imagePullSecrets` | Image pull secrets | `[]` |
 | `nameOverride` | Override chart name | `""` |

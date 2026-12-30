@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: trivy-ui version
-      placeholder: v0.0.5
+      placeholder: v0.0.6
     validations:
       required: true
   - type: input

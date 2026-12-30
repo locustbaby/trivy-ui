@@ -1,6 +1,6 @@
 # Trivy UI Dashboard
 
-[![Docker Image](https://img.shields.io/badge/docker-locustbaby%2Ftrivy--ui%3Av0.0.5-blue?logo=docker)](https://hub.docker.com/r/locustbaby/trivy-ui)
+[![Docker Image](https://img.shields.io/badge/docker-locustbaby%2Ftrivy--ui%3Av0.0.6-blue?logo=docker)](https://hub.docker.com/r/locustbaby/trivy-ui)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://golang.org)
 [![React Version](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev)
@@ -50,7 +50,7 @@ docker run -d \
   -v /path/to/kubeconfigs:/kubeconfigs \
   -e KUBECONFIG_DIR=/kubeconfigs \
   -p 8080:8080 \
-  locustbaby/trivy-ui:v0.0.5
+  locustbaby/trivy-ui:v0.0.6
 ```
 
 Open `http://localhost:8080` in your browser. Every context in each mounted kubeconfig file is automatically discovered and initialized as a separate cluster.

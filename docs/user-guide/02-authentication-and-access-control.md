@@ -15,7 +15,7 @@ cd go-server
 go run . hash-password
 
 # Or using the Docker container
-docker run -it --rm locustbaby/trivy-ui:v0.0.5 hash-password
+docker run -it --rm locustbaby/trivy-ui:v0.0.6 hash-password
 ```
 
 > [!TIP]
@@ -79,7 +79,7 @@ docker run -d \
   -e AUTH_SESSION_SECRET="$(openssl rand -hex 32)" \
   -e AUTH_COOKIE_SECURE="false" \
   -p 8080:8080 \
-  locustbaby/trivy-ui:v0.0.5
+  locustbaby/trivy-ui:v0.0.6
 ```
 
 > [!IMPORTANT]
