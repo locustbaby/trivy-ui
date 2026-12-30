@@ -13,8 +13,8 @@ A modern, high-performance web dashboard for visualizing, auditing, and analyzin
 
 - 🌐 **Multi-Cluster Fleet Hub**: Centralized cross-cluster security overview, global 30-day severity trends, cluster risk rankings, and directory cards.
 - 🛡️ **Comprehensive Trivy Operator Support**: Automatically discovers all Trivy CRDs — Vulnerability, ConfigAudit, RBAC Assessment, Exposed Secrets, Infra Assessment, Compliance, and SBOM (including cluster-scoped variants).
-- 📊 **Executive & Engineering Views**: Equal-height symmetrical layouts featuring 30-day vulnerability volume, scan breakdown matrices, and top vulnerable workloads.
-- 🗂️ **Modern UX & Navigation**: Resizable sidebar (220px–480px) with persistent width, Aqua Security semantic iconography, and instant type search.
+- 📊 **Organized by namespace**: Every kind of report for one namespace on one page; nodes, cluster roles and compliance have a page of their own.
+- 🗂️ **Shareable views**: Every page, filter and report has its own URL, with keyboard and mobile support.
 - 🔐 **Authentication & Fine-Grained RBAC**: OIDC single sign-on or local users (`auth.yaml`), with a Casbin policy by cluster, namespace and report type, browser password manager integration, and anti-timing protections.
 - ⚡ **High-Performance Architecture**: Informer-based in-memory caching with disk snapshot persistence, sub-millisecond response times, and background polling sleep when tabs are inactive.
 
@@ -28,10 +28,13 @@ A modern, high-performance web dashboard for visualizing, auditing, and analyzin
 ### Cluster Overview Dashboard
 ![Cluster Overview](./docs/images/user-guide/cluster-overview.png)
 
+### Reports of a namespace
+![Reports](./docs/images/user-guide/reports-dashboard.png)
+
 ### Web UI Login
 ![Web UI Login](./docs/images/user-guide/login.png)
 
-> 📸 **Explore more screenshots**: For reports list filtering, workload badges, and detail drawer inspection, see [Dashboard Features & Navigation](docs/user-guide/05-dashboard-features-and-navigation.md).
+> 📸 **Explore more screenshots**: For filters and report details, see [Dashboard Features & Navigation](docs/user-guide/05-dashboard-features-and-navigation.md).
 
 ---
 
@@ -116,7 +119,7 @@ Full operational, configuration, and developer guides are available in the [User
 | 🔐 [**02. Authentication & Access Control**](docs/user-guide/02-authentication-and-access-control.md) | Password hashing, `auth.yaml` scopes, Web UI login experience, and API access |
 | 🌐 [**03. Multi-Cluster Collection**](docs/user-guide/03-multi-cluster-collection.md) | Multi-cluster kubeconfig secrets, Fleet Hub cross-cluster overview, and cluster switching |
 | 🛠️ [**04. Operations & Troubleshooting**](docs/user-guide/04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, cluster permissions, and production health checks |
-| 📊 [**05. Dashboard Features & Navigation**](docs/user-guide/05-dashboard-features-and-navigation.md) | Resizable sidebar, Aqua semantic icons, 30-day trends, report filtering, and detail drawers |
+| 📊 [**05. Dashboard Features & Navigation**](docs/user-guide/05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |
 | 🔌 [**06. API Reference & Error Codes**](docs/user-guide/06-api-reference.md) | REST API endpoints, query filters, JSON error schema, and cURL examples |
 | 📦 [**Helm Chart Reference**](charts/trivy-ui/README.md) | Complete list of Helm values and configurable deployment options |
 
