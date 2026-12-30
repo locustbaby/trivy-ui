@@ -5,23 +5,24 @@ page. Every view has its own URL, so any page can be bookmarked or shared.
 
 ## Sidebar
 
-- **Cluster** switches between clusters. It is hidden when there is only one.
+- The menu at the top switches between clusters and shows the state of their data.
 - **Overview** shows the totals of the cluster.
+- **All namespaces** shows the reports of every namespace together.
 - **Cluster level** holds the reports that belong to no namespace: nodes, cluster roles and compliance.
-- **Namespaces** lists the namespaces that have reports, with the count of their worst severity. **All** shows them
-  together. A filter appears when there are more than eight.
+- **Namespaces** lists the namespaces that have reports, with the count of their worst severity. A filter
+  appears when there are more than eight.
 
-Drag the right edge to change the width (220 to 480 px), double-click it to reset, or collapse the sidebar with the
-arrow. The browser remembers the width and the light or dark theme.
+The button beside the page title, or `Ctrl`/`Cmd` + `B`, reduces the sidebar to icons. The theme follows the system until
+you change it at the top right.
 
 ## Cluster overview
 
 ![Cluster Overview](../images/user-guide/cluster-overview.png)
 
-- Findings by severity, and their 30-day trend.
-- **Scan Breakdown**: how many reports of each type have no findings. Types without severities, such as an SBOM, only
-  show how many reports there are.
-- **Top Vulnerable Workloads** and **Namespace Risk**: where to start. Select a row to open it.
+- Findings by severity, and their 30-day trend. The trend appears after two hourly records.
+- **Top workloads** and **Top namespaces**: where to start. Select a row to open it.
+- **Report types**: how many reports of each type have no findings. Types without severities, such as an SBOM, only show
+  how many reports there are.
 
 ## Reports
 

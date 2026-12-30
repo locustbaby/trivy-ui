@@ -1,29 +1,27 @@
 import { useMemo } from "react"
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts"
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import type { TrendRecord } from "../api/client"
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "./ui/chart"
 
-const SERIES = [
-  { key: "critical", name: "Critical", color: "#ef4444" },
-  { key: "high", name: "High", color: "#f97316" },
-]
-const AXIS = {
-  axisLine: false,
-  tickLine: false,
-  tick: { fontSize: 12 },
-  stroke: "currentColor",
-  className: "text-muted-foreground",
-}
+const CONFIG = {
+  critical: { label: "Critical", color: "hsl(var(--severity-critical))" },
+  high: { label: "High", color: "hsl(var(--severity-high))" },
+} satisfies ChartConfig
+
+const TWO_DAYS = 2 * 24 * 60 * 60 * 1000
 
 const formatDay = (time: number) =>
   new Date(time).toLocaleDateString(undefined, { month: "short", day: "numeric" })
+const formatHour = (time: number) =>
+  new Date(time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
 const formatTime = (time: number) =>
   new Date(time).toLocaleString(undefined, {
     month: "short",
@@ -38,63 +36,59 @@ export function TrendChart({ points }: { points: TrendRecord[] }) {
     [points],
   )
   // The server records one point an hour; a single point draws nothing.
-  if (data.length < 2) {
-    return (
-      <p className="flex h-[280px] items-center justify-center text-sm text-muted-foreground">
-        The trend appears after two hourly records
-      </p>
-    )
-  }
+  if (data.length < 2) return null
+  const span = data[data.length - 1].time - data[0].time
   return (
-    <div className="h-[280px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-          <defs>
-            {SERIES.map(({ key, color }) => (
-              <linearGradient key={key} id={`trend-${key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={color} stopOpacity={0.35} />
-                <stop offset="95%" stopColor={color} stopOpacity={0} />
-              </linearGradient>
-            ))}
-          </defs>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            vertical={false}
-            stroke="currentColor"
-            className="text-muted-foreground/20"
-          />
-          <XAxis
-            {...AXIS}
-            dataKey="time"
-            type="number"
-            scale="time"
-            domain={["dataMin", "dataMax"]}
-            tickFormatter={formatDay}
-            minTickGap={40}
-          />
-          <YAxis {...AXIS} allowDecimals={false} />
-          <Tooltip
-            labelFormatter={(label) => formatTime(Number(label))}
-            contentStyle={{
-              backgroundColor: "hsl(var(--card))",
-              borderColor: "hsl(var(--border))",
-              borderRadius: 12,
-            }}
-          />
-          {SERIES.map(({ key, name, color }) => (
-            <Area
-              key={key}
-              type="monotone"
-              dataKey={key}
-              name={name}
-              stroke={color}
-              fill={`url(#trend-${key})`}
-              strokeWidth={2}
-              isAnimationActive={false}
+    <Card>
+      <CardHeader>
+        <CardTitle>Last 30 days</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ChartContainer config={CONFIG} className="aspect-auto h-56 w-full">
+          <AreaChart data={data}>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey="time"
+              type="number"
+              scale="time"
+              domain={["dataMin", "dataMax"]}
+              tickFormatter={span < TWO_DAYS ? formatHour : formatDay}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              minTickGap={40}
             />
-          ))}
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              width={48}
+              allowDecimals={false}
+            />
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  indicator="line"
+                  labelFormatter={(_, [point]) => formatTime(Number(point.payload.time))}
+                />
+              }
+            />
+            {(["critical", "high"] as const).map((key) => (
+              <Area
+                key={key}
+                dataKey={key}
+                type="monotone"
+                stroke={`var(--color-${key})`}
+                fill={`var(--color-${key})`}
+                fillOpacity={0.1}
+                strokeWidth={2}
+                isAnimationActive={false}
+              />
+            ))}
+            <ChartLegend content={<ChartLegendContent />} />
+          </AreaChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
   )
 }

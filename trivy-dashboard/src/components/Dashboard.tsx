@@ -1,16 +1,18 @@
-import { Suspense, useEffect, useMemo, useRef } from "react"
+import { Suspense, useEffect, useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { AlertTriangle } from "lucide-react"
+import { TriangleAlert } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
 import { lazyWithReload } from "../lib/lazyWithReload"
 import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
+import { AppSidebar } from "./AppSidebar"
 import { CustomErrorPage } from "./CustomErrorPage"
 import { NamespacePage } from "./NamespacePage"
-import { Sidebar } from "./Sidebar"
-import { UserMenu } from "./UserMenu"
-import { ErrorState, LoadingState } from "./ui/state"
+import { PageHeader } from "./PageHeader"
+import { ErrorState, LoadingState } from "./States"
+import { Button } from "./ui/button"
+import { SidebarInset, SidebarProvider } from "./ui/sidebar"
 
 const ReportDetails = lazyWithReload(() =>
   import("./ReportDetails").then((module) => ({ default: module.ReportDetails })),
@@ -18,11 +20,19 @@ const ReportDetails = lazyWithReload(() =>
 const OverviewDashboard = lazyWithReload(() =>
   import("./OverviewDashboard").then((module) => ({ default: module.OverviewDashboard })),
 )
-const GlobalHub = lazyWithReload(() =>
-  import("./GlobalHub").then((module) => ({ default: module.GlobalHub })),
+const FleetOverview = lazyWithReload(() =>
+  import("./FleetOverview").then((module) => ({ default: module.FleetOverview })),
 )
 
 const isClusterLevel = (namespaces?: string[]) => namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
+
+function pageTitle(cluster?: string, namespaces?: string[]): string {
+  if (!cluster) return "All clusters"
+  if (!namespaces) return cluster
+  if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
+  if (isClusterLevel(namespaces)) return "Cluster level"
+  return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
+}
 
 interface DashboardProps {
   user?: AuthMe
@@ -48,10 +58,9 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
     if (!cluster && onlyCluster) update({ cluster: onlyCluster }, { replace: true })
   }, [cluster, onlyCluster, update])
 
-  const main = useRef<HTMLElement>(null)
   const page = [cluster, selectedNamespaces, view.types].join("|")
   useEffect(() => {
-    main.current?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
   }, [page])
 
   const selectCluster = (name?: string) =>
@@ -73,76 +82,65 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   }
 
   if (!clusters.data) {
-    return clusters.error ? (
-      <CustomErrorPage>
-        <ErrorState message={clusters.error.message} onRetry={() => void clusters.refetch()} />
-      </CustomErrorPage>
-    ) : (
-      <LoadingState label="Loading Trivy Dashboard..." />
-    )
-  }
-
-  const userMenu = user?.username && <UserMenu user={user} onLogout={onLogout} />
-
-  if (!cluster) {
     return (
-      <Suspense fallback={<LoadingState />}>
-        <GlobalHub clusters={clusters.data} onSelectCluster={selectCluster} userMenu={userMenu} />
-      </Suspense>
+      <div className="p-6">
+        {clusters.error ? (
+          <CustomErrorPage>
+            <ErrorState message={clusters.error.message} onRetry={() => void clusters.refetch()} />
+          </CustomErrorPage>
+        ) : (
+          <LoadingState />
+        )}
+      </div>
     )
   }
 
   const stale = [clusters, types, namespaces, overview].find((source) => source.error)
 
-  const notice = stale && (
-    <button
-      type="button"
-      onClick={() => void stale.refetch()}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
-    >
-      <AlertTriangle className="h-3.5 w-3.5" />
-      Data may be outdated. Retry
-    </button>
-  )
-
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar
+    <SidebarProvider>
+      <AppSidebar
         clusters={clusters.data}
         namespaces={namespaceNames}
         hasClusterLevel={reportTypes.some((type) => !type.namespaced)}
         risks={overview.data?.vulnerable_namespaces ?? []}
         selectedCluster={cluster}
         selectedNamespaces={selectedNamespaces}
-        userMenu={userMenu}
+        user={user}
+        onLogout={onLogout}
         onSelectCluster={selectCluster}
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
       />
-      <main
-        ref={main}
-        className="scrollbar-thin flex-1 overflow-y-auto bg-gradient-to-br from-background via-background to-muted/30 p-4 pt-16 md:p-6"
-      >
-        <div className="mx-auto flex max-w-7xl flex-col gap-5">
-          {selectedNamespaces ? (
-            <NamespacePage
-              key={cluster}
-              cluster={cluster}
-              namespaces={selectedNamespaces}
-              view={view}
-              notice={notice}
-              reportTypes={reportTypes.filter(
-                (type) => type.namespaced !== isClusterLevel(selectedNamespaces),
-              )}
-              loading={!types.data}
-              onUpdate={update}
-            />
-          ) : (
-            <Suspense fallback={<LoadingState />}>
+      <SidebarInset className="min-w-0">
+        <PageHeader title={pageTitle(cluster, selectedNamespaces)}>
+          {stale && (
+            <Button variant="outline" size="sm" onClick={() => void stale.refetch()}>
+              <TriangleAlert />
+              Outdated, retry
+            </Button>
+          )}
+        </PageHeader>
+        <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4 p-4 md:p-6">
+          <Suspense fallback={<LoadingState />}>
+            {!cluster ? (
+              <FleetOverview clusters={clusters.data} onSelectCluster={selectCluster} />
+            ) : selectedNamespaces ? (
+              <NamespacePage
+                key={cluster}
+                cluster={cluster}
+                namespaces={selectedNamespaces}
+                view={view}
+                reportTypes={reportTypes.filter(
+                  (type) => type.namespaced !== isClusterLevel(selectedNamespaces),
+                )}
+                loading={!types.data}
+                onUpdate={update}
+              />
+            ) : (
               <OverviewDashboard
                 cluster={cluster}
                 reportTypes={reportTypes}
                 overview={overview.data}
-                notice={notice}
                 error={overview.error?.message}
                 onRetry={() => void overview.refetch()}
                 onSelectNamespace={(name) =>
@@ -156,10 +154,10 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                 }
                 onSelectReport={(report) => update({ report })}
               />
-            </Suspense>
-          )}
+            )}
+          </Suspense>
         </div>
-      </main>
+      </SidebarInset>
       {view.report && (
         <Suspense fallback={null}>
           <ReportDetails
@@ -174,6 +172,6 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
           />
         </Suspense>
       )}
-    </div>
+    </SidebarProvider>
   )
 }

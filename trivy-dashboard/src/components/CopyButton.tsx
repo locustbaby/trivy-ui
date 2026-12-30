@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react"
 import { Check, Copy, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
+import { Button } from "./ui/button"
 
 interface CopyButtonProps {
   value: string
   label: string
   icon?: LucideIcon
-  className?: string
 }
 
-export function CopyButton({ value, label, icon: Icon = Copy, className }: CopyButtonProps) {
+export function CopyButton({ value, label, icon: Icon = Copy }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -23,21 +22,15 @@ export function CopyButton({ value, label, icon: Icon = Copy, className }: CopyB
       .then(() => setCopied(true))
       .catch(() => toast.error("Could not copy to the clipboard", { id: "copy" }))
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       onClick={() => void copy()}
       aria-label={label}
       title={label}
-      className={cn(
-        "inline-flex shrink-0 rounded-md p-1 text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50",
-        className,
-      )}
+      className="h-7 w-7 text-muted-foreground"
     >
-      {copied ? (
-        <Check className="h-3.5 w-3.5 text-emerald-500" />
-      ) : (
-        <Icon className="h-3.5 w-3.5" />
-      )}
-    </button>
+      {copied ? <Check className="text-severity-none" /> : <Icon />}
+    </Button>
   )
 }

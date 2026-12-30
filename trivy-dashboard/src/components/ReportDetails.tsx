@@ -8,10 +8,11 @@ import { queries } from "../lib/queries"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { FindingsList } from "./reports/FindingsList"
 import { ReportFacts, type Fact } from "./reports/ReportFacts"
-import { CopyButton } from "./ui/copy-button"
+import { CopyButton } from "./CopyButton"
+import { ErrorState, LoadingState } from "./States"
+import { TypeIcon } from "./TypeIcon"
+import { Alert, AlertDescription } from "./ui/alert"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog"
-import { ErrorState, LoadingState } from "./ui/state"
-import { TypeIcon } from "./ui/type-icon"
 
 type JsonObject = Record<string, unknown>
 
@@ -104,46 +105,42 @@ export function ReportDetails({
             event.preventDefault()
           }
         }}
-        className="flex h-dvh max-w-5xl flex-col gap-0 overflow-hidden bg-card p-0 sm:h-[90vh] sm:w-[calc(100%-3rem)] sm:rounded-2xl"
+        className="flex h-dvh max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:h-[90vh]"
       >
-        <header className="flex shrink-0 items-center gap-3 border-b py-3 pl-4 pr-14 sm:pl-5">
-          <TypeIcon type={typeName} className="p-2" />
+        <header className="flex shrink-0 items-center gap-3 border-b py-3 pl-4 pr-12 sm:pl-6">
+          <TypeIcon type={typeName} />
           <div className="min-w-0">
-            <DialogTitle className="truncate text-base leading-tight" title={reportName}>
+            <DialogTitle className="truncate text-base leading-normal" title={reportName}>
               {reportName}
             </DialogTitle>
             <DialogDescription className="truncate text-xs">
               {reportTypeStyle(typeName).title}
             </DialogDescription>
           </div>
-          <CopyButton
-            value={shareUrl}
-            label="Copy link to this report"
-            icon={Link}
-            className="p-2"
-          />
+          <CopyButton value={shareUrl} label="Copy link to this report" icon={Link} />
         </header>
 
-        <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {!report &&
             (error ? (
               <ErrorState message={describeError(error)} onRetry={() => void refetch()} />
             ) : (
-              <LoadingState label="Loading report details..." />
+              <LoadingState />
             ))}
           {report && (
             <div className="space-y-4">
               {report.stale && (
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-                  This detail is from the local cache and may be stale because the cluster is
-                  currently unavailable.
-                </div>
+                <Alert>
+                  <AlertDescription>
+                    The cluster is unavailable; this is the last copy of the report.
+                  </AlertDescription>
+                </Alert>
               )}
               <ReportFacts facts={readFacts(report, !isSingleClusterMode)} />
               {findings ? (
                 <FindingsList {...findings} />
               ) : (
-                <pre className="overflow-x-auto rounded-2xl border bg-muted/40 p-4 text-xs">
+                <pre className="overflow-x-auto rounded-md border bg-muted p-4 text-xs">
                   {JSON.stringify(asObject(data).report ?? data, null, 2)}
                 </pre>
               )}
