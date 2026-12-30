@@ -359,6 +359,11 @@ func convertCacheValue[T any](v interface{}) (T, bool) {
 	return result, false
 }
 
+// SpaHandler serves the dashboard. Build assets under /assets/ have content
+// hashes in their names: they are cached for a year, and a missing one is a
+// stale reference from an older page, answered with 404 (index.html instead
+// would be loaded as a script and fail with a MIME type error). index.html and
+// every other route must be revalidated, so a deploy is picked up at once.
 func SpaHandler(staticPath string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -381,13 +386,23 @@ func SpaHandler(staticPath string) http.HandlerFunc {
 		defer root.Close()
 
 		files := root.FS()
-		if _, err := fs.Stat(files, name); err != nil {
-			if !errors.Is(err, fs.ErrNotExist) {
-				http.NotFound(w, r)
-				return
-			}
+		isAsset := strings.HasPrefix(name, "assets/")
+		cacheControl := "no-cache"
+		info, err := fs.Stat(files, name)
+		switch {
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
+			http.NotFound(w, r)
+			return
+		case isAsset && (err != nil || info.IsDir()):
+			w.Header().Set("Cache-Control", "no-store")
+			http.NotFound(w, r)
+			return
+		case isAsset:
+			cacheControl = "public, max-age=31536000, immutable"
+		case err != nil || info.IsDir():
 			name = "index.html"
 		}
+		w.Header().Set("Cache-Control", cacheControl)
 		http.ServeFileFS(w, r, files, name)
 	}
 }
