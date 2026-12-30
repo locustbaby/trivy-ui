@@ -5,11 +5,18 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strings"
+	"sync"
+
+	"github.com/casbin/casbin/v3"
 )
 
 const ClusterScopedNamespace = "_"
+
+// unlisted stands for every namespace or report type that no rule names. Rules
+// match exact names or "*", so all unlisted names get the same decision, and
+// checking the named values plus this one answers "is there any" questions.
+const unlisted = "\x00unlisted"
 
 type Principal struct {
 	Subject  string
@@ -22,54 +29,89 @@ type ScopeRule struct {
 	Namespaces []string `yaml:"namespaces" json:"namespaces"`
 }
 
+// ScopeSnapshot is an immutable set of permissions. The zero value allows nothing.
 type ScopeSnapshot struct {
-	Rules       []ScopeRule `json:"rules"`
-	Fingerprint string      `json:"fingerprint"`
+	Fingerprint string
+
+	enforcer     *casbin.Enforcer
+	namespaces   []string
+	reportTypes  []string
+	allows       bool
+	unrestricted bool
+}
+
+type decisionKey struct {
+	cluster, namespace, reportType string
 }
 
 type AccessSnapshot struct {
 	User        ScopeSnapshot
 	Source      ScopeSnapshot
 	Fingerprint string
+
+	decisions *sync.Map
 }
 
 func NewAccessSnapshot(user, source ScopeSnapshot) AccessSnapshot {
 	data, _ := json.Marshal([]string{user.Fingerprint, source.Fingerprint})
 	digest := sha256.Sum256(data)
-	return AccessSnapshot{User: user, Source: source, Fingerprint: hex.EncodeToString(digest[:])}
+	return AccessSnapshot{User: user, Source: source, Fingerprint: hex.EncodeToString(digest[:]), decisions: &sync.Map{}}
 }
 
-func (a AccessSnapshot) CanRead(cluster, namespace string) bool {
-	return a.User.CanRead(cluster, namespace) && a.Source.CanRead(cluster, namespace)
+func (a AccessSnapshot) CanRead(cluster, namespace, reportType string) bool {
+	if namespace == "" {
+		namespace = ClusterScopedNamespace
+	}
+	if a.decisions == nil {
+		return a.User.CanRead(cluster, namespace, reportType) && a.Source.CanRead(cluster, namespace, reportType)
+	}
+	key := decisionKey{cluster, namespace, reportType}
+	if allowed, ok := a.decisions.Load(key); ok {
+		return allowed.(bool)
+	}
+	allowed := a.User.CanRead(cluster, namespace, reportType) && a.Source.CanRead(cluster, namespace, reportType)
+	a.decisions.Store(key, allowed)
+	return allowed
 }
 
-func (a AccessSnapshot) CanReadCluster(cluster string) bool {
-	for _, userRule := range a.User.Rules {
-		for _, sourceRule := range a.Source.Rules {
-			if scopeRulesOverlapForCluster(userRule, sourceRule, cluster) {
-				return true
-			}
+// CanReadNamespace reports whether at least one report type is readable there.
+func (a AccessSnapshot) CanReadNamespace(cluster, namespace string) bool {
+	for _, reportType := range a.reportTypeCandidates() {
+		if a.CanRead(cluster, namespace, reportType) {
+			return true
 		}
 	}
 	return false
 }
 
-func (a AccessSnapshot) CanReadReportType(cluster string, namespaced bool) bool {
-	if !namespaced {
-		return a.CanRead(cluster, ClusterScopedNamespace)
+func (a AccessSnapshot) CanReadAllReportTypes(cluster, namespace string) bool {
+	for _, reportType := range a.reportTypeCandidates() {
+		if !a.CanRead(cluster, namespace, reportType) {
+			return false
+		}
 	}
-	for _, userRule := range a.User.Rules {
-		for _, sourceRule := range a.Source.Rules {
-			if !scopeClusterMatches(userRule.Cluster, cluster) || !scopeClusterMatches(sourceRule.Cluster, cluster) {
-				continue
-			}
-			for _, userNamespace := range userRule.Namespaces {
-				for _, sourceNamespace := range sourceRule.Namespaces {
-					if userNamespace != ClusterScopedNamespace && sourceNamespace != ClusterScopedNamespace && namespacesOverlap(userNamespace, sourceNamespace) {
-						return true
-					}
-				}
-			}
+	return true
+}
+
+func (a AccessSnapshot) CanReadCluster(cluster string) bool {
+	if a.CanReadNamespace(cluster, ClusterScopedNamespace) {
+		return true
+	}
+	for _, namespace := range a.namespaceCandidates() {
+		if a.CanReadNamespace(cluster, namespace) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a AccessSnapshot) CanReadReportType(cluster, reportType string, namespaced bool) bool {
+	if !namespaced {
+		return a.CanRead(cluster, ClusterScopedNamespace, reportType)
+	}
+	for _, namespace := range a.namespaceCandidates() {
+		if namespace != ClusterScopedNamespace && a.CanRead(cluster, namespace, reportType) {
+			return true
 		}
 	}
 	return false
@@ -79,103 +121,48 @@ func (a AccessSnapshot) IsUnrestricted() bool {
 	return a.User.IsUnrestricted() && a.Source.IsUnrestricted()
 }
 
-func UnrestrictedScope() ScopeSnapshot {
+func (a AccessSnapshot) namespaceCandidates() []string {
+	candidates := append([]string{unlisted}, a.User.namespaces...)
+	return append(candidates, a.Source.namespaces...)
+}
+
+func (a AccessSnapshot) reportTypeCandidates() []string {
+	candidates := append([]string{unlisted}, a.User.reportTypes...)
+	return append(candidates, a.Source.reportTypes...)
+}
+
+var unrestrictedScope = sync.OnceValue(func() ScopeSnapshot {
 	return NewScopeSnapshot([]ScopeRule{{Cluster: "*", Namespaces: []string{"*", ClusterScopedNamespace}}})
+})
+
+func UnrestrictedScope() ScopeSnapshot {
+	return unrestrictedScope()
 }
 
+// NewScopeSnapshot allows all report types in the given clusters and namespaces.
 func NewScopeSnapshot(rules []ScopeRule) ScopeSnapshot {
-	seen := make(map[string]struct{})
-	normalized := make([]ScopeRule, 0, len(rules))
-	for _, rule := range rules {
-		namespaces := append([]string(nil), rule.Namespaces...)
-		sort.Strings(namespaces)
-		uniqueNamespaces := namespaces[:0]
-		for _, namespace := range namespaces {
-			if len(uniqueNamespaces) == 0 || uniqueNamespaces[len(uniqueNamespaces)-1] != namespace {
-				uniqueNamespaces = append(uniqueNamespaces, namespace)
-			}
-		}
-		key := rule.Cluster + "\x00" + strings.Join(uniqueNamespaces, "\x00")
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		normalized = append(normalized, ScopeRule{Cluster: rule.Cluster, Namespaces: uniqueNamespaces})
+	scope, err := newScope(normalizePermissions(scopePermissions(scopeSubject, rules)))
+	if err != nil {
+		panic(fmt.Sprintf("auth: built-in access model is invalid: %v", err))
 	}
-	sort.Slice(normalized, func(i, j int) bool {
-		if normalized[i].Cluster != normalized[j].Cluster {
-			return normalized[i].Cluster < normalized[j].Cluster
-		}
-		return strings.Join(normalized[i].Namespaces, "\x00") < strings.Join(normalized[j].Namespaces, "\x00")
-	})
-	data, _ := json.Marshal(normalized)
-	digest := sha256.Sum256(data)
-	return ScopeSnapshot{Rules: normalized, Fingerprint: hex.EncodeToString(digest[:])}
+	return scope
 }
 
-func (s ScopeSnapshot) CanRead(cluster, namespace string) bool {
+func (s ScopeSnapshot) CanRead(cluster, namespace, reportType string) bool {
+	if s.enforcer == nil {
+		return false
+	}
 	if namespace == "" {
 		namespace = ClusterScopedNamespace
 	}
-	for _, rule := range s.Rules {
-		if rule.Cluster != "*" && rule.Cluster != cluster {
-			continue
-		}
-		for _, allowedNamespace := range rule.Namespaces {
-			if allowedNamespace == "*" && namespace != ClusterScopedNamespace {
-				return true
-			}
-			if allowedNamespace == namespace {
-				return true
-			}
-		}
-	}
-	return false
+	allowed, err := s.enforcer.Enforce(scopeSubject, cluster, namespace, reportType)
+	return err == nil && allowed
 }
 
-func (s ScopeSnapshot) CanReadCluster(cluster string) bool {
-	for _, rule := range s.Rules {
-		if rule.Cluster == "*" || rule.Cluster == cluster {
-			return len(rule.Namespaces) > 0
-		}
-	}
-	return false
-}
+// AllowsAnything is false for a user who has signed in but was granted nothing.
+func (s ScopeSnapshot) AllowsAnything() bool { return s.allows }
 
-func scopeRulesOverlapForCluster(user, source ScopeRule, cluster string) bool {
-	if !scopeClusterMatches(user.Cluster, cluster) || !scopeClusterMatches(source.Cluster, cluster) {
-		return false
-	}
-	for _, userNamespace := range user.Namespaces {
-		for _, sourceNamespace := range source.Namespaces {
-			if namespacesOverlap(userNamespace, sourceNamespace) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func scopeClusterMatches(ruleCluster, cluster string) bool {
-	return ruleCluster == "*" || ruleCluster == cluster
-}
-
-func namespacesOverlap(left, right string) bool {
-	if left == right {
-		return true
-	}
-	if left == "*" {
-		return right != ClusterScopedNamespace
-	}
-	if right == "*" {
-		return left != ClusterScopedNamespace
-	}
-	return false
-}
-
-func (s ScopeSnapshot) IsUnrestricted() bool {
-	return s.Fingerprint == UnrestrictedScope().Fingerprint
-}
+func (s ScopeSnapshot) IsUnrestricted() bool { return s.unrestricted }
 
 func ValidateScopeRules(rules []ScopeRule) error {
 	for i, rule := range rules {

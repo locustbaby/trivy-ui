@@ -27,10 +27,10 @@ func TestClusterPolicyScopeUsesInitializedAliases(t *testing.T) {
 	}
 	policy.SetInitializedClusters([]string{"cluster-b", "cluster-a"})
 	scope := policy.Scope()
-	if !scope.CanRead("cluster-a", "tenant") || !scope.CanRead("cluster-b", "_") {
+	if !scope.CanRead("cluster-a", "tenant", "vulnerabilityreports") || !scope.CanRead("cluster-b", "_", "clustervulnerabilityreports") {
 		t.Fatal("initialized clusters should be readable in the source scope")
 	}
-	if scope.CanRead("removed", "tenant") {
+	if scope.CanRead("removed", "tenant", "vulnerabilityreports") {
 		t.Fatal("removed cluster should not remain in the source scope")
 	}
 	if policy.Fingerprint() == "cluster" {

@@ -180,6 +180,14 @@ type TrendRecord struct {
 	Critical  int       `json:"critical"`
 	High      int       `json:"high"`
 	Medium    int       `json:"medium"`
+	// ByType is stored for namespace records only and is never returned by the API.
+	ByType map[string]TrendCounts `json:"byType,omitempty"`
+}
+
+type TrendCounts struct {
+	Critical int `json:"critical,omitempty"`
+	High     int `json:"high,omitempty"`
+	Medium   int `json:"medium,omitempty"`
 }
 
 type Handler struct {
@@ -485,7 +493,7 @@ func (h *Handler) reportTypesForScope(cluster string, scope auth.AccessSnapshot)
 			continue
 		}
 		for _, reportType := range client.Registry.GetAllReports() {
-			if !scope.CanReadReportType(name, reportType.Namespaced) {
+			if !scope.CanReadReportType(name, reportType.Name, reportType.Namespaced) {
 				continue
 			}
 			merged[reportType.Name] = reportType
@@ -502,7 +510,7 @@ func (h *Handler) reportTypesForScope(cluster string, scope auth.AccessSnapshot)
 func filterReportTypesForScope(cluster string, reportTypes []config.ReportKind, scope auth.AccessSnapshot) []config.ReportKind {
 	filtered := make([]config.ReportKind, 0, len(reportTypes))
 	for _, reportType := range reportTypes {
-		if scope.CanReadReportType(cluster, reportType.Namespaced) {
+		if scope.CanReadReportType(cluster, reportType.Name, reportType.Namespaced) {
 			filtered = append(filtered, reportType)
 		}
 	}
@@ -564,7 +572,7 @@ func (h *Handler) ReadinessCheck(w http.ResponseWriter, r *http.Request) {
 // GetCacheStats 获取缓存统计信息
 func (h *Handler) GetCacheStats(w http.ResponseWriter, r *http.Request) {
 	if h.auth != nil && h.auth.IsEnabled() {
-		writeError(w, r, http.StatusForbidden, ErrAccessDenied, "cache statistics are not available in local auth mode")
+		writeError(w, r, http.StatusForbidden, ErrAccessDenied, "cache statistics are not available when authentication is enabled")
 		return
 	}
 	stats := h.cache.GetStats()
@@ -692,7 +700,7 @@ func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request,
 					continue
 				}
 				if ns.Cluster == cluster {
-					if !scope.CanRead(ns.Cluster, ns.Name) {
+					if !scope.CanReadNamespace(ns.Cluster, ns.Name) {
 						continue
 					}
 					namespaces = append(namespaces, ns)
@@ -762,7 +770,7 @@ func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request,
 	}
 	var namespaces []Namespace
 	for _, ns := range nsList {
-		if !scope.CanRead(cluster, ns) {
+		if !scope.CanReadNamespace(cluster, ns) {
 			continue
 		}
 		nsObj := Namespace{Cluster: cluster, Name: ns}
@@ -917,7 +925,7 @@ func (h *Handler) getReportDetails(w http.ResponseWriter, r *http.Request, clust
 			if namespace != "" && ns != namespace {
 				continue
 			}
-			if !requestAuth(r).Access.CanRead(c, ns) {
+			if !requestAuth(r).Access.CanRead(c, ns, typ) {
 				continue
 			}
 			candidates = append(candidates, c+"\x00"+ns)
@@ -943,7 +951,7 @@ func (h *Handler) getReportDetails(w http.ResponseWriter, r *http.Request, clust
 		writeError(w, r, http.StatusBadRequest, ErrValidationFailed, "Invalid report type")
 		return
 	}
-	if !requestAuth(r).Access.CanRead(cluster, namespace) {
+	if !requestAuth(r).Access.CanRead(cluster, namespace, typeName) {
 		writeError(w, r, http.StatusForbidden, ErrAccessDenied, "report access denied")
 		return
 	}
@@ -1216,7 +1224,7 @@ func (h *Handler) getOverviewForScope(clusterFilter string, scope auth.AccessSna
 	nsScores := make(map[string]*NamespaceSummary)
 	clusterScores := make(map[string]*ClusterSummary)
 	for _, report := range h.reportSummaries() {
-		if clusterFilter != "" && report.Cluster != clusterFilter || !scope.CanRead(report.Cluster, report.Namespace) {
+		if clusterFilter != "" && report.Cluster != clusterFilter || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
 		}
 		overview.TotalReports++
@@ -1310,7 +1318,11 @@ func (h *Handler) getTrendsForScope(cluster string, days int, scope auth.AccessS
 		aggregates[key] = aggregate
 	}
 	for _, record := range records {
-		if record.Namespace == "" || !scope.CanRead(record.Cluster, record.Namespace) {
+		if record.Namespace == "" {
+			continue
+		}
+		record, ok := visibleTrend(record, scope)
+		if !ok {
 			continue
 		}
 		bucket := record.Timestamp.UTC().Truncate(time.Hour)
@@ -1328,6 +1340,30 @@ func (h *Handler) getTrendsForScope(cluster string, days int, scope auth.AccessS
 		return filtered[i].Timestamp.Before(filtered[j].Timestamp)
 	})
 	return filtered
+}
+
+// visibleTrend reduces a namespace record to the report types in scope.
+// Records written before counts were stored by type are left out for users who
+// may read only some types, because their totals would reveal the other types.
+func visibleTrend(record TrendRecord, scope auth.AccessSnapshot) (TrendRecord, bool) {
+	if scope.CanReadAllReportTypes(record.Cluster, record.Namespace) {
+		return record, true
+	}
+	if !scope.CanReadNamespace(record.Cluster, record.Namespace) {
+		return TrendRecord{}, false
+	}
+	if record.ByType == nil && record.Critical+record.High+record.Medium > 0 {
+		return TrendRecord{}, false
+	}
+	record.Critical, record.High, record.Medium = 0, 0, 0
+	for reportType, counts := range record.ByType {
+		if scope.CanRead(record.Cluster, record.Namespace, reportType) {
+			record.Critical += counts.Critical
+			record.High += counts.High
+			record.Medium += counts.Medium
+		}
+	}
+	return record, true
 }
 
 func (h *Handler) GetReportsV1(w http.ResponseWriter, r *http.Request) {

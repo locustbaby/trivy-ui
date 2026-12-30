@@ -20,6 +20,7 @@ type Config struct {
 	Mode            string
 	Backend         string
 	FilePath        string
+	PolicyPath      string
 	SessionSecret   string
 	SessionDuration time.Duration
 	CookieSecure    bool
@@ -39,6 +40,7 @@ func ConfigFromEnv() (Config, error) {
 		Mode:            getEnv("AUTH_MODE", "none"),
 		Backend:         getEnv("AUTH_LOCAL_BACKEND", "file"),
 		FilePath:        getEnv("AUTH_FILE_PATH", "/etc/trivy-ui/auth/auth.yaml"),
+		PolicyPath:      os.Getenv("AUTH_POLICY_PATH"),
 		SessionSecret:   os.Getenv("AUTH_SESSION_SECRET"),
 		SessionDuration: duration,
 		CookieSecure:    secure,
@@ -61,11 +63,24 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	rules := store.policyRules()
+	if cfg.PolicyPath != "" {
+		fileRules, err := loadPolicyFile(cfg.PolicyPath)
+		if err != nil {
+			return nil, err
+		}
+		rules.permissions = append(rules.permissions, fileRules.permissions...)
+		rules.grants = fileRules.grants
+	}
+	policy, err := newPolicy(rules)
+	if err != nil {
+		return nil, err
+	}
 	manager, err := NewCookieSessionManager([]byte(cfg.SessionSecret), cfg.SessionDuration, cfg.CookieSecure, cfg.CookieSameSite)
 	if err != nil {
 		return nil, err
 	}
-	return &Service{mode: "local", identity: store, policy: store, session: manager}, nil
+	return &Service{mode: "local", identity: store, policy: policy, session: manager}, nil
 }
 
 func (s *Service) Mode() string { return s.mode }

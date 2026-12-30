@@ -25,11 +25,15 @@ func TestFileStoreUserAndGroupScopeUnion(t *testing.T) {
 	if err != nil || principal.Username != "alice" {
 		t.Fatalf("Authenticate() = %#v, %v", principal, err)
 	}
-	scope, err := store.ScopesFor(context.Background(), principal)
+	policy, err := newPolicy(store.policyRules())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !scope.CanRead("cluster-a", "alice-ns") || !scope.CanRead("cluster-b", "shared") {
+	scope, err := policy.ScopesFor(context.Background(), principal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !scope.CanRead("cluster-a", "alice-ns", "vulnerabilityreports") || !scope.CanRead("cluster-b", "shared", "vulnerabilityreports") {
 		t.Fatal("user and group scopes were not unioned")
 	}
 }

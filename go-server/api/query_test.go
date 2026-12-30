@@ -1,7 +1,10 @@
 package api
 
 import (
+	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -368,5 +371,39 @@ func TestGetTrendsForScope_AggregatesAuthorizedFleetAndClusterReports(t *testing
 	clusterOnly := h.getTrendsForScope("prod", 30, scope)
 	if len(clusterOnly) != 1 || clusterOnly[0].Cluster != "prod" || clusterOnly[0].Critical != 9 || clusterOnly[0].High != 14 {
 		t.Fatalf("cluster trend = %+v, want one prod aggregate with authorized totals", clusterOnly)
+	}
+}
+
+func TestGetTrendsForScope_HidesCountsOfUnreadableTypes(t *testing.T) {
+	policyPath := filepath.Join(t.TempDir(), "policy.csv")
+	policy := "p, user:bob, prod, *, *, allow\np, user:bob, prod, *, exposedsecretreports, deny\n"
+	if err := os.WriteFile(policyPath, []byte(policy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service, err := auth.NewService(auth.Config{
+		Mode: "local", Backend: "file", PolicyPath: policyPath,
+		FilePath:      writeAuthFile(t, []authUser{{username: "bob", password: "bob-pass"}}),
+		SessionSecret: strings.Repeat("s", 32), SessionDuration: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, scope, err := service.Resolve(context.Background(), "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bucket := time.Now().UTC().Truncate(time.Hour)
+	cache := &stubCacheService{trends: []TrendRecord{
+		{Timestamp: bucket, Cluster: "prod", Namespace: "team-a", Critical: 9, High: 4, ByType: map[string]TrendCounts{
+			"vulnerabilityreports": {Critical: 2, High: 4},
+			"exposedsecretreports": {Critical: 7},
+		}},
+		{Timestamp: bucket, Cluster: "prod", Namespace: "before-upgrade", Critical: 50},
+	}}
+	h := NewHandler(nil, cache, nil, NewQueryService(cache), nil, nil, nil)
+	got := h.getTrendsForScope("prod", 30, auth.NewAccessSnapshot(scope, auth.UnrestrictedScope()))
+	if len(got) != 1 || got[0].Critical != 2 || got[0].High != 4 || got[0].ByType != nil {
+		t.Fatalf("trend = %+v, want only the readable vulnerability counts", got)
 	}
 }

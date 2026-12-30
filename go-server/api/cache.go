@@ -2158,8 +2158,7 @@ func (c *Cache) recordTrend() {
 		})
 	}
 
-	type trendCounts struct{ critical, high, medium int }
-	scoped := make(map[string]*trendCounts)
+	scoped := make(map[string]*TrendRecord)
 	scopeNames := make(map[string]map[string]struct{})
 	for _, client := range GetAllClusterClients() {
 		client.mu.RLock()
@@ -2186,25 +2185,40 @@ func (c *Cache) recordTrend() {
 		scopeNames[report.Cluster][scopeName] = struct{}{}
 		counts := scoped[report.Cluster+"\x00"+scopeName]
 		if counts == nil {
-			counts = &trendCounts{}
+			counts = &TrendRecord{}
 			scoped[report.Cluster+"\x00"+scopeName] = counts
 		}
-		counts.critical, counts.high, counts.medium, _ = addSummaryCounts(counts.critical, counts.high, counts.medium, report)
+		critical, high, medium, _ := extractSummaryCounts(report)
+		if critical+high+medium == 0 {
+			continue
+		}
+		counts.Critical += critical
+		counts.High += high
+		counts.Medium += medium
+		if counts.ByType == nil {
+			counts.ByType = make(map[string]TrendCounts)
+		}
+		byType := counts.ByType[report.Type]
+		byType.Critical += critical
+		byType.High += high
+		byType.Medium += medium
+		counts.ByType[report.Type] = byType
 	}
 	for clusterName, scopes := range scopeNames {
 		for scopeName := range scopes {
 			key := clusterName + "\x00" + scopeName
 			counts := scoped[key]
 			if counts == nil {
-				counts = &trendCounts{}
+				counts = &TrendRecord{}
 			}
 			records = append(records, TrendRecord{
 				Timestamp: now,
 				Cluster:   clusterName,
 				Namespace: scopeName,
-				Critical:  counts.critical,
-				High:      counts.high,
-				Medium:    counts.medium,
+				Critical:  counts.Critical,
+				High:      counts.High,
+				Medium:    counts.Medium,
+				ByType:    counts.ByType,
 			})
 		}
 	}
@@ -2263,11 +2277,6 @@ func (c *Cache) recordTrend() {
 	if err := writePrivateAtomic(trendHistoryPath(), b); err != nil {
 		utils.LogWarning("Failed to save trend history", map[string]interface{}{"error": err.Error()})
 	}
-}
-
-func addSummaryCounts(critical, high, medium int, report Report) (int, int, int, int) {
-	c, h, m, l := extractSummaryCounts(report)
-	return critical + c, high + h, medium + m, l
 }
 
 func (c *Cache) periodicTrendRecord() {
