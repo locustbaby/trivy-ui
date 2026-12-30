@@ -216,6 +216,11 @@ func main() {
 		runHashPassword(os.Args[2:])
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "generate-token" {
+		token, hash := auth.GenerateToken()
+		fmt.Printf("token: %s\nhash:  %s\n", token, hash)
+		return
+	}
 	cfg := config.Get()
 	corsSettings := corsSettingsFromEnv()
 	authConfig, err := auth.ConfigFromEnv()

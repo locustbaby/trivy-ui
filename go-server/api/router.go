@@ -252,6 +252,12 @@ func (r *Router) Setup(staticPath string) {
 		r.mux.Handle("/api/cache/stats", http.NotFoundHandler())
 	}
 
+	if r.handler.auth != nil && r.handler.auth.MCPEnabled() {
+		r.handler.registerMCP(r.mux)
+	} else {
+		r.mux.Handle(auth.MCPPath, http.NotFoundHandler())
+	}
+
 	r.mux.HandleFunc("/", SpaHandler(staticPath))
 
 }
@@ -263,7 +269,8 @@ func envEnabled(name string) bool {
 
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	path := req.URL.Path
-	public := path == "/healthz" || path == "/readyz" || path == "/error-page.html" || path == "/api/v1/error-page" || strings.HasPrefix(path, "/api/auth/") || strings.HasPrefix(path, "/api/v1/auth/") || (!strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/swagger/"))
+	// The MCP endpoint takes bearer tokens and never the session cookie.
+	public := path == auth.MCPPath || path == "/healthz" || path == "/readyz" || path == "/error-page.html" || path == "/api/v1/error-page" || strings.HasPrefix(path, "/api/auth/") || strings.HasPrefix(path, "/api/v1/auth/") || (!strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/swagger/"))
 	handler := http.Handler(r.mux)
 	if r.handler.auth != nil && r.handler.auth.IsEnabled() {
 		if !public {

@@ -91,6 +91,18 @@ Create the namespace name
 {{- fail "auth.policy is required when auth.mode=oidc" }}
 {{- end }}
 {{- end }}
+{{- if .Values.mcp.enabled }}
+{{- if and (eq $auth.mode "local") (empty .Values.mcp.tokens.existingSecret) }}
+{{- fail "mcp.tokens.existingSecret is required when mcp.enabled=true and auth.mode=local" }}
+{{- end }}
+{{- if and .Values.mcp.tokens.existingSecret (or (eq $auth.mode "none") (empty $auth.policy)) }}
+{{- fail "mcp.tokens needs auth.mode local or oidc and auth.policy" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "trivy-ui.hasMCPTokens" -}}
+{{- if and .Values.mcp.enabled .Values.mcp.tokens.existingSecret }}true{{ end -}}
 {{- end }}
 
 {{- define "trivy-ui.hasAuthPolicy" -}}
@@ -104,6 +116,10 @@ Create the namespace name
 {{- end }}
 {{- if include "trivy-ui.hasAuthPolicy" . }}
 {{- $_ := set $annotations "checksum/trivy-ui-auth-policy" (sha256sum .Values.auth.policy) -}}
+{{- end }}
+{{- if include "trivy-ui.hasMCPTokens" . }}
+{{- $secret := lookup "v1" "Secret" (include "trivy-ui.namespace" .) .Values.mcp.tokens.existingSecret -}}
+{{- $_ := set $annotations "checksum/trivy-ui-mcp-tokens" (ternary (sha256sum (toJson $secret.data)) (sha256sum .Values.mcp.tokens.existingSecret) (not (empty $secret))) -}}
 {{- end }}
 {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
 {{- $_ := set $annotations "checksum/trivy-ui-kubeconfigs" (include "trivy-ui.kubeconfigSecretChecksum" .) -}}

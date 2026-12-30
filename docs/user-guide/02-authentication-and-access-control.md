@@ -163,8 +163,8 @@ g, group:team-a, role:team-a
 g, *, role:viewer
 ```
 
-- A subject is `user:<name>`, `group:<name>`, `role:<name>`, or `*` for every
-  signed-in user. Roles can be granted to other roles.
+- A subject is `user:<name>`, `group:<name>`, `role:<name>`, `token:<name>` for a
+  [static MCP token](07-mcp.md), or `*` for every signed-in user and token. Roles can be granted to other roles.
 - Everything is denied unless a rule allows it. A `deny` from the user, any of
   their groups or any role wins over every `allow`.
 - Cluster, namespace and report type are an exact name or `*`. As in scopes,

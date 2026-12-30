@@ -35,6 +35,7 @@ belong in `auth.yaml` scopes.
 | 🛠️ [**04. Operations & Troubleshooting**](04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, network connectivity, proxy routing, and access logs |
 | 📊 [**05. Dashboard Features & Navigation**](05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |
 | 🔌 [**06. API Reference & Error Codes**](06-api-reference.md) | REST API endpoints, query filters, JSON error schema, and cURL examples |
+| 🤖 [**07. Connect an AI Agent (MCP)**](07-mcp.md) | Read-only MCP endpoint, single sign-on or static tokens, access policy and tools |
 
 ## Recommended reading order
 

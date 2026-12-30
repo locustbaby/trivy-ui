@@ -114,6 +114,22 @@ spec:
             - name: AUTH_POLICY_PATH
               value: /etc/trivy-ui/policy/policy.csv
             {{- end }}
+            - name: MCP_ENABLED
+              value: {{ .Values.mcp.enabled | quote }}
+            {{- if .Values.mcp.enabled }}
+            {{- with .Values.mcp.oidcAudience }}
+            - name: MCP_OIDC_AUDIENCE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.mcp.oidcScopes }}
+            - name: MCP_OIDC_SCOPES
+              value: {{ join " " . | quote }}
+            {{- end }}
+            {{- if include "trivy-ui.hasMCPTokens" . }}
+            - name: MCP_TOKENS_PATH
+              value: {{ printf "/etc/trivy-ui/mcp/%s" .Values.mcp.tokens.key | quote }}
+            {{- end }}
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -147,6 +163,11 @@ spec:
               mountPath: /etc/trivy-ui/policy
               readOnly: true
             {{- end }}
+            {{- if include "trivy-ui.hasMCPTokens" . }}
+            - name: mcp-tokens
+              mountPath: /etc/trivy-ui/mcp
+              readOnly: true
+            {{- end }}
             {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
             - name: kubeconfigs
               mountPath: /kubeconfigs
@@ -169,6 +190,14 @@ spec:
         - name: auth-policy
           configMap:
             name: {{ include "trivy-ui.fullname" . }}-auth-policy
+        {{- end }}
+        {{- if include "trivy-ui.hasMCPTokens" . }}
+        - name: mcp-tokens
+          secret:
+            secretName: {{ .Values.mcp.tokens.existingSecret }}
+            items:
+              - key: {{ .Values.mcp.tokens.key }}
+                path: {{ .Values.mcp.tokens.key }}
         {{- end }}
         {{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
         - name: kubeconfigs
