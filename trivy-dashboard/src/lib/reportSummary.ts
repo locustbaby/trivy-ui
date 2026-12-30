@@ -19,6 +19,8 @@ export interface ReportSummary {
   /** Absent for reports that list no findings, such as an SBOM. */
   counts?: SeverityTotals
   components: number
+  /** Compliance only: the controls that were assessed and those that failed. */
+  controls?: { total: number; failed: number }
 }
 
 /** Reads the fields of a list entry; the operator labels name the scanned resource. */
@@ -33,7 +35,7 @@ export function summarizeReport(report: Report): ReportSummary {
   const tag = asText(artifact.tag)
   return {
     kind: asText(labels["trivy-operator.resource.kind"]),
-    name: asText(labels["trivy-operator.resource.name"]) || report.name,
+    name: asText(labels["trivy-operator.resource.name"]) || asText(summary.title) || report.name,
     container: asText(labels["trivy-operator.container.name"]),
     image: repository && tag ? `${repository}:${tag}` : repository,
     scannedAt: asText(body.updateTimestamp) || report.updated_at || "",
@@ -47,5 +49,9 @@ export function summarizeReport(report: Report): ReportSummary {
           }
         : undefined,
     components: count("componentsCount"),
+    controls:
+      "controlCount" in summary
+        ? { total: count("controlCount"), failed: count("failCount") }
+        : undefined,
   }
 }

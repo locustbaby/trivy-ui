@@ -45,14 +45,12 @@ export function NamespacePage({
   const setSearch = (value: string) => setTyped({ search: value, from: view.search })
 
   const place = namespaces.join(",")
-  const stats = usePolling<ClusterOverview | undefined>(
+  const stats = usePolling<ClusterOverview>(
     `stats:${cluster}:${place}`,
     useCallback(
       (signal: AbortSignal) =>
-        place === ALL_NAMESPACES
-          ? Promise.resolve(undefined)
-          : api.getOverview(cluster, place.split(","), signal),
-      [cluster, place],
+        api.getOverview(cluster, everywhere ? undefined : place.split(","), signal),
+      [cluster, place, everywhere],
     ),
   )
 
@@ -62,6 +60,15 @@ export function NamespacePage({
     return () => window.clearTimeout(timer)
   }, [search, view.search, onUpdate])
 
+  // The operator installs every report type, also those whose scan is turned off.
+  // The types of the last place stay until those of the next one are known.
+  const [latest, setLatest] = useState(stats.data)
+  if (stats.data && stats.data !== latest) setLatest(stats.data)
+  const breakdown = stats.data?.scan_types_breakdown
+  const reported = (stats.data ?? latest)?.scan_types_breakdown
+  const usedTypes = reportTypes.filter(({ name }) =>
+    reported ? reported[name] || view.types.includes(name) : stats.error !== undefined,
+  )
   const knownTypes = reportTypes.map((type) => type.name)
   const selectedTypes = view.types.filter((type) => knownTypes.includes(type))
   const shownTypes = selectedTypes.length > 0 ? selectedTypes : knownTypes
@@ -117,8 +124,8 @@ export function NamespacePage({
       </PageHeader>
 
       <TypeFilter
-        types={reportTypes}
-        stats={stats.data?.scan_types_breakdown}
+        types={usedTypes}
+        stats={everywhere ? undefined : breakdown}
         selected={selectedTypes}
         onChange={(types) => onUpdate({ types })}
       />

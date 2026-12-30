@@ -30,6 +30,7 @@ function ReportRow({ report, showNamespace, onSelect }: ReportRowProps) {
     summary.kind,
     summary.image,
     summary.components > 0 && `${summary.components.toLocaleString()} components`,
+    summary.controls && `${summary.controls.failed} of ${summary.controls.total} controls failed`,
   ].filter(Boolean)
   return (
     <button

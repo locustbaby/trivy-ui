@@ -40,7 +40,6 @@ interface ReportInfoCardProps {
   imageRef: string | null
   artifact: JsonObject | null
   scanner: JsonObject | null
-  hasVulnerabilitiesType: boolean
   isSingleClusterMode?: boolean
 }
 
@@ -49,7 +48,6 @@ export function ReportInfoCard({
   imageRef,
   artifact,
   scanner,
-  hasVulnerabilitiesType,
   isSingleClusterMode = false,
 }: ReportInfoCardProps) {
   const [copiedField, setCopiedField] = useState<string | null>(null)
@@ -107,7 +105,7 @@ export function ReportInfoCard({
             <span>{new Date(report.updated_at).toLocaleString()}</span>
           </div>
         )}
-        {hasVulnerabilitiesType && scanner && typeof scanner.name === "string" && (
+        {scanner && typeof scanner.name === "string" && (
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-muted-foreground">Scanner:</span>
             <span className="font-medium">
@@ -135,7 +133,7 @@ export function ReportInfoCard({
         </div>
       )}
 
-      {hasVulnerabilitiesType && artifact && typeof artifact.digest === "string" && (
+      {artifact && typeof artifact.digest === "string" && (
         <div className="mt-1.5">
           <button
             onClick={() => copyToClipboard(String(artifact.digest), "digest")}

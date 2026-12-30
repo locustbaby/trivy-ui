@@ -7,6 +7,7 @@ import { ReportInfoCard } from "./reports/ReportInfoCard"
 import { SummaryCard } from "./reports/SummaryCard"
 import { VulnerabilitySection, type Vulnerability } from "./reports/VulnerabilitySection"
 import { ChecksSection, type Check as ReportCheck } from "./reports/ChecksSection"
+import { ReportContents } from "./reports/ReportContents"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { toast } from "../lib/toast"
 
@@ -178,6 +179,12 @@ export function ReportDetails({
     return data
   }, [report?.data])
 
+  // Compliance reports keep their results in status.
+  const complianceStatus = useMemo<JsonObject>(() => {
+    const status = (report?.data as JsonObject | undefined)?.status
+    return status && typeof status === "object" ? (status as JsonObject) : {}
+  }, [report?.data])
+
   const summary = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return null
     return reportData.summary && typeof reportData.summary === "object"
@@ -216,7 +223,7 @@ export function ReportDetails({
   }, [reportData])
 
   const imageRef = useMemo(() => {
-    if (!hasVulnerabilitiesType || !artifact) return null
+    if (!artifact) return null
     const parts: string[] = []
     if (registry) {
       parts.push(registry)
@@ -228,7 +235,7 @@ export function ReportDetails({
       return `${parts.join("/")}:${artifact.tag}`
     }
     return parts.length > 0 ? parts.join("/") : null
-  }, [hasVulnerabilitiesType, artifact, registry])
+  }, [artifact, registry])
 
   const checks = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return []
@@ -331,7 +338,6 @@ export function ReportDetails({
                 imageRef={imageRef}
                 artifact={artifact}
                 scanner={scanner}
-                hasVulnerabilitiesType={hasVulnerabilitiesType}
                 isSingleClusterMode={isSingleClusterMode}
               />
 
@@ -340,6 +346,8 @@ export function ReportDetails({
               {hasVulnerabilitiesType && <VulnerabilitySection vulnerabilities={vulnerabilities} />}
 
               {checks.length > 0 && <ChecksSection checks={checks} />}
+
+              {reportData && <ReportContents report={reportData} status={complianceStatus} />}
             </div>
           )}
         </div>
