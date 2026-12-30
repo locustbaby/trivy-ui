@@ -9,12 +9,6 @@ import (
 	"time"
 )
 
-type ImageTotals struct {
-	Count int `json:"count"`
-	SeverityTotals
-	Fixable SeverityTotals `json:"fixable"`
-}
-
 type scannedImage struct {
 	reference string
 	report    Report
@@ -63,16 +57,6 @@ func (c *imageCounter) images() map[string][]scannedImage {
 	return images
 }
 
-func (c *imageCounter) totals() ImageTotals {
-	images := c.images()
-	totals := ImageTotals{Count: len(images)}
-	for _, scans := range images {
-		totals.add(countSeverities(scans[0].report))
-		totals.Fixable.add(countFixable(scans[0].report))
-	}
-	return totals
-}
-
 func countFixable(report Report) SeverityTotals {
 	var totals SeverityTotals
 	for _, handle := range report.Findings {
@@ -81,6 +65,17 @@ func countFixable(report Report) SeverityTotals {
 		}
 	}
 	return totals
+}
+
+// imageName leaves out the registry, which many images share.
+func imageName(report Report) string {
+	artifact, _ := reportBody(report)["artifact"].(map[string]interface{})
+	repository, _ := artifact["repository"].(string)
+	tag, _ := artifact["tag"].(string)
+	if repository == "" || tag == "" {
+		return repository
+	}
+	return repository + ":" + tag
 }
 
 func imageOf(report Report) (reference, digest string) {
@@ -102,11 +97,14 @@ func imageOf(report Report) (reference, digest string) {
 
 // ImageSummary counts the vulnerabilities of an image once, however many containers run it.
 type ImageSummary struct {
-	Image  string `json:"image"`
+	Image string `json:"image"`
+	// The image without its registry.
+	Name   string `json:"name,omitempty"`
 	Digest string `json:"digest,omitempty"`
 	SeverityTotals
 	Fixable    SeverityTotals `json:"fixable"`
 	Containers int            `json:"containers"`
+	Clusters   []string       `json:"clusters"`
 	UsedBy     []string       `json:"used_by"`
 	ScannedAt  string         `json:"scanned_at,omitempty"`
 	// The newest report of the image.
@@ -160,7 +158,7 @@ func (h *Handler) GetImages(w http.ResponseWriter, r *http.Request) {
 func summarizeImage(scans []scannedImage, digests map[string]string, search string) (ImageSummary, bool) {
 	newest := scans[0]
 	image := ImageSummary{
-		Image: newest.reference, Digest: digests[newest.reference],
+		Image: newest.reference, Name: imageName(newest.report), Digest: digests[newest.reference],
 		SeverityTotals: countSeverities(newest.report), Fixable: countFixable(newest.report),
 		Containers: len(scans), Report: newest.report.Ref,
 	}
@@ -168,10 +166,13 @@ func summarizeImage(scans []scannedImage, digests map[string]string, search stri
 	matches := containsFold(image.Digest, search)
 	for _, scan := range scans {
 		matches = matches || scanMatches(scan.report, scan.reference, search)
+		image.Clusters = append(image.Clusters, scan.report.Cluster)
 		if name := resourceField(scan.report, resourceNameKey); name != "" {
 			image.UsedBy = append(image.UsedBy, strings.TrimPrefix(scan.report.Namespace+"/"+name, "/"))
 		}
 	}
+	slices.Sort(image.Clusters)
+	image.Clusters = slices.Compact(image.Clusters)
 	slices.Sort(image.UsedBy)
 	image.UsedBy = slices.Compact(image.UsedBy)
 	return image, matches
@@ -180,7 +181,7 @@ func summarizeImage(scans []scannedImage, digests map[string]string, search stri
 var imageColumns = []string{
 	"image", "digest", "critical", "high", "medium", "low", "unknown",
 	"fixable_critical", "fixable_high", "fixable_medium", "fixable_low", "fixable_unknown",
-	"containers", "used_by", "scanned_at",
+	"containers", "clusters", "used_by", "scanned_at",
 }
 
 func (i ImageSummary) row() []string {
@@ -190,5 +191,5 @@ func (i ImageSummary) row() []string {
 			row = append(row, strconv.Itoa(count))
 		}
 	}
-	return append(row, strconv.Itoa(i.Containers), strings.Join(i.UsedBy, " "), i.ScannedAt)
+	return append(row, strconv.Itoa(i.Containers), strings.Join(i.Clusters, " "), strings.Join(i.UsedBy, " "), i.ScannedAt)
 }

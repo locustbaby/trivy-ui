@@ -20,17 +20,20 @@ the top right sets a light or dark theme, or that of the system, and its colour.
 
 ![Cluster Overview](../images/user-guide/cluster-overview.png)
 
-- Findings of all report types by severity, how many of them are vulnerabilities, and their 30-day trend.
-  A vulnerability counts for every container that has it; the number *in images* counts every image once,
-  and *fixable* is how many of those a newer version of the package repairs. The trend appears after two hourly records.
+- Findings of all report types by severity, and their 30-day trend. The large number counts a finding for every
+  container that has it. The link below it counts every vulnerability once, says how many of them a newer version of a
+  package fixes, and opens the list. The trend appears after two hourly records.
 - **Top workloads** and **Top namespaces**: where to start. Select a row to open it.
 - **Report types**: the critical and high findings of each type, and how many of its reports are clean. Types without
   severities, such as an SBOM, only show how many reports there are.
 
 ## Vulnerabilities
 
+![Vulnerabilities](../images/user-guide/vulnerabilities.png)
+
 Every vulnerability once, with the packages that have it and the number of containers and images it affects. Select one
-to see where it is and which version fixes it, and from there open the report of a container. Filter by severity or
+to see the images that have it, the workloads that run them and the version that fixes it, and from there open the
+report of an image. The filters choose vulnerabilities; the counts of a vulnerability stay the same. Filter by severity or
 **Fixable**. The search covers IDs, titles, packages, images, workloads and namespaces.
 
 ## Images

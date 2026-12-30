@@ -16,9 +16,14 @@ const RANKED: FindingSeverity[] = ["critical", "high"]
 interface FleetOverviewProps {
   clusters: Cluster[]
   onSelectCluster: (cluster: string) => void
+  onSelectVulnerabilities: (severity: FindingSeverity) => void
 }
 
-export function FleetOverview({ clusters, onSelectCluster }: FleetOverviewProps) {
+export function FleetOverview({
+  clusters,
+  onSelectCluster,
+  onSelectVulnerabilities,
+}: FleetOverviewProps) {
   const overview = useQuery(queries.overview())
   const trends = useQuery(queries.trends())
   if (!overview.data) {
@@ -40,7 +45,7 @@ export function FleetOverview({ clusters, onSelectCluster }: FleetOverviewProps)
 
   return (
     <>
-      <SeverityCards overview={overview.data} />
+      <SeverityCards overview={overview.data} onSelectVulnerabilities={onSelectVulnerabilities} />
       <TrendChart points={fleet} />
       <Card className="p-2">
         <Table>

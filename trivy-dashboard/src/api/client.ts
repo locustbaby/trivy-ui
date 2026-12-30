@@ -126,7 +126,8 @@ export interface ClusterOverview {
   total_reports: number
   severity_totals: SeverityTotals
   /** Vulnerabilities with every image counted once, however many containers run it. */
-  images: SeverityTotals & { count: number; fixable: SeverityTotals }
+  /** Every vulnerability once, however many containers have it. */
+  vulnerabilities: SeverityTotals & { fixable: SeverityTotals }
   scan_types_breakdown: Record<string, TypeBreakdown>
   top_vulnerable_workloads: WorkloadSummary[]
   vulnerable_clusters?: ClusterSummary[]
@@ -166,6 +167,8 @@ export interface AffectedPackage {
   resource_name?: string
   container?: string
   image?: string
+  /** The image without its registry. */
+  image_name?: string
   package: string
   installed: string
   fixed?: string
@@ -177,9 +180,12 @@ export interface VulnerabilityDetails extends Vulnerability {
 
 export interface ImageSummary extends SeverityTotals {
   image: string
+  /** The image without its registry. */
+  name?: string
   digest?: string
   fixable: SeverityTotals
   containers: number
+  clusters: string[]
   used_by?: string[]
   scanned_at?: string
   /** The newest report of the image. */

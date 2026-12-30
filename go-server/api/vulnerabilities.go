@@ -29,6 +29,23 @@ type VulnerabilityList struct {
 	Severities SeverityTotals `json:"severities"`
 }
 
+// VulnerabilityTotals counts every vulnerability once, however many containers have it.
+type VulnerabilityTotals struct {
+	SeverityTotals
+	Fixable SeverityTotals `json:"fixable"`
+}
+
+func totalVulnerabilities(reports []Report) VulnerabilityTotals {
+	var totals VulnerabilityTotals
+	for _, vulnerability := range (vulnerabilityQuery{}).vulnerabilities(reports) {
+		totals.count(vulnerability.Severity)
+		if vulnerability.Fixable {
+			totals.Fixable.count(vulnerability.Severity)
+		}
+	}
+	return totals
+}
+
 type VulnerabilityDetails struct {
 	Vulnerability
 	Affected []AffectedPackage `json:"affected"`
@@ -41,9 +58,11 @@ type AffectedPackage struct {
 	ResourceName string    `json:"resource_name,omitempty"`
 	Container    string    `json:"container,omitempty"`
 	Image        string    `json:"image,omitempty"`
-	Package      string    `json:"package"`
-	Installed    string    `json:"installed"`
-	Fixed        string    `json:"fixed,omitempty"`
+	// The image without its registry.
+	ImageName string `json:"image_name,omitempty"`
+	Package   string `json:"package"`
+	Installed string `json:"installed"`
+	Fixed     string `json:"fixed,omitempty"`
 }
 
 type vulnerabilityQuery struct {
@@ -90,7 +109,7 @@ type vulnerabilityEntry struct {
 	report   ReportRef
 }
 
-// collect visits every finding that matches the search and the fix filter. The search finds a vulnerability by its own
+// collect visits every finding that matches the search. The search finds a vulnerability by its own
 // text, or all of those in the container, image or namespace it names.
 func (q vulnerabilityQuery) collect(reports []Report, visit func(report Report, image string, finding kubernetes.Finding)) {
 	matching := map[unique.Handle[kubernetes.Finding]]bool{}
@@ -101,7 +120,7 @@ func (q vulnerabilityQuery) collect(reports []Report, visit func(report Report, 
 		for _, handle := range report.Findings {
 			finding := handle.Value()
 			// A package can be found in several files of one container.
-			if seen[handle] || (q.fixable && finding.Fixed == "") {
+			if seen[handle] {
 				continue
 			}
 			seen[handle] = true
@@ -194,7 +213,10 @@ func (q vulnerabilityQuery) wantsSeverity(severity string) bool {
 func (h *Handler) GetVulnerabilities(w http.ResponseWriter, r *http.Request) {
 	query := readVulnerabilityQuery(r)
 	reports := h.vulnerabilityReports(query)
-	all := query.vulnerabilities(reports)
+	// Filters choose vulnerabilities and never change what is said about one.
+	all := slices.DeleteFunc(query.vulnerabilities(reports), func(vulnerability Vulnerability) bool {
+		return query.fixable && !vulnerability.Fixable
+	})
 	var severities SeverityTotals
 	for _, vulnerability := range all {
 		severities.count(vulnerability.Severity)
@@ -206,14 +228,14 @@ func (h *Handler) GetVulnerabilities(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, Response{Code: CodeSuccess, Message: "Success", Data: VulnerabilityList{PaginatedResponse: page, Severities: severities}})
 		return
 	}
-	severityOf := make(map[string]string, len(wanted))
+	listed := make(map[string]bool, len(wanted))
 	for _, vulnerability := range wanted {
-		severityOf[vulnerability.ID] = vulnerability.Severity
+		listed[vulnerability.ID] = true
 	}
 	writeCSV(w, "vulnerabilities", vulnerabilityColumns, func(yield func([]string) bool) {
 		more := true
 		query.collect(sortedReports(reports), func(report Report, image string, finding kubernetes.Finding) {
-			if _, ok := severityOf[finding.ID]; !ok || !more {
+			if !listed[finding.ID] || !more || (query.fixable && finding.Fixed == "") {
 				return
 			}
 			affected := affectedPackage(report, image, finding)
@@ -275,6 +297,7 @@ func affectedPackage(report Report, image string, finding kubernetes.Finding) Af
 		ResourceName: resourceField(report, resourceNameKey),
 		Container:    resourceField(report, containerNameKey),
 		Image:        image,
+		ImageName:    imageName(report),
 		Package:      finding.Package, Installed: finding.Installed, Fixed: finding.Fixed,
 	}
 }

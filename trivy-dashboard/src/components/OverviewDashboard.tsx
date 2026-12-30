@@ -29,6 +29,7 @@ interface OverviewDashboardProps {
   overview?: ClusterOverview
   error?: string
   onRetry: () => void
+  onSelectVulnerabilities: (severity: FindingSeverity) => void
   onSelectNamespace: (namespace: string) => void
   onSelectType: (type: ReportType) => void
   onSelectReport: (report: ReportRef) => void
@@ -87,6 +88,7 @@ export function OverviewDashboard({
   overview,
   error,
   onRetry,
+  onSelectVulnerabilities,
   onSelectNamespace,
   onSelectType,
   onSelectReport,
@@ -100,7 +102,7 @@ export function OverviewDashboard({
 
   return (
     <>
-      <SeverityCards overview={overview} />
+      <SeverityCards overview={overview} onSelectVulnerabilities={onSelectVulnerabilities} />
       <TrendChart points={trends.data ?? []} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <RankedCard title="Top workloads" empty={workloads.length === 0}>

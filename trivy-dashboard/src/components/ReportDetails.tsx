@@ -61,6 +61,10 @@ interface ReportDetailsProps {
   cluster: string
   namespace: string
   isSingleClusterMode?: boolean
+  /** Names the image instead of the container, for pages that list images. */
+  byImage?: boolean
+  /** The search to start with. */
+  search?: string
   onClose: () => void
   shareUrl: string
 }
@@ -71,6 +75,8 @@ export function ReportDetails({
   cluster,
   namespace,
   isSingleClusterMode = false,
+  byImage = false,
+  search,
   onClose,
   shareUrl,
 }: ReportDetailsProps) {
@@ -113,7 +119,8 @@ export function ReportDetails({
           <TypeIcon type={typeName} />
           <div className="min-w-0">
             <DialogTitle className="truncate text-base leading-normal" title={reportName}>
-              {summary ? scannedName(summary.name, summary.container) : reportName}
+              {(byImage && summary?.image) ||
+                (summary ? scannedName(summary.name, summary.container) : reportName)}
             </DialogTitle>
             <DialogDescription className="truncate text-xs">
               {reportTypeStyle(typeName).title}
@@ -140,7 +147,7 @@ export function ReportDetails({
               )}
               <ReportFacts facts={readFacts(report, !isSingleClusterMode)} />
               {findings ? (
-                <FindingsList {...findings} />
+                <FindingsList {...findings} initialSearch={search} />
               ) : (
                 <pre className="overflow-x-auto rounded-md border bg-muted p-4 text-xs">
                   {JSON.stringify(asObject(data).report ?? data, null, 2)}
