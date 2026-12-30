@@ -444,6 +444,14 @@ jobs:
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
 
+      # The chart of this commit under the name of its image, to test both before a release.
+      - name: Push test chart
+        if: github.ref == 'refs/heads/main'
+        run: |
+          helm package charts/trivy-ui --version "0.0.0-$TAG" --app-version "$TAG"
+          echo "${{ secrets.DOCKERHUB_TOKEN }}" | helm registry login registry-1.docker.io -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+          helm push "trivy-ui-0.0.0-$TAG.tgz" oci://registry-1.docker.io/${{ secrets.DOCKERHUB_USERNAME }}
+
       - name: Inspect image
         run: |
           docker buildx imagetools inspect ${{ secrets.DOCKERHUB_USERNAME }}/trivy-ui:${{ env.TAG }}
