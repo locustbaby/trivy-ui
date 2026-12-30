@@ -35,11 +35,7 @@ func (h *Handler) authenticateRequest(r *http.Request) (RequestAuth, int) {
 	if h.auth == nil || !h.auth.IsEnabled() {
 		return RequestAuth{Principal: auth.Principal{Subject: "anonymous", Username: "anonymous"}, Access: h.accessSnapshot(auth.UnrestrictedScope())}, http.StatusOK
 	}
-	session, err := h.auth.Session().Read(r)
-	if err != nil {
-		return RequestAuth{}, http.StatusUnauthorized
-	}
-	principal, scope, err := h.auth.Resolve(r.Context(), session.Subject)
+	principal, scope, err := h.auth.ResolveRequest(r)
 	if err != nil {
 		return RequestAuth{}, http.StatusUnauthorized
 	}
@@ -83,6 +79,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, Response{Code: CodeSuccess, Message: "Authentication disabled", Data: map[string]interface{}{"mode": "none"}})
 		return
 	}
+	if h.auth.Mode() != auth.ModeLocal {
+		writeError(w, r, http.StatusBadRequest, ErrValidationFailed, "password sign-in is disabled")
+		return
+	}
 	var request struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -106,7 +106,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusUnauthorized, ErrAuthRequired, "invalid username or password")
 		return
 	}
-	if err := h.auth.Session().Create(w, principal); err != nil {
+	if err := h.auth.CreateSession(w, principal); err != nil {
 		utils.LogError("auth_session_create_failed", map[string]interface{}{
 			"src_ip": getClientIP(r),
 			"user":   principal.Username,
@@ -115,7 +115,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusInternalServerError, ErrInternalError, "failed to create session")
 		return
 	}
-	_, scope, err := h.auth.Resolve(r.Context(), principal.Subject)
+	scope, err := h.auth.ScopesFor(principal)
 	if err != nil {
 		utils.LogError("auth_permission_resolve_failed", map[string]interface{}{
 			"src_ip": getClientIP(r),
@@ -142,13 +142,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	markDeprecated(w, r, "/api/v1/auth/logout")
 	username := "anonymous"
-	if h.auth != nil && h.auth.Session() != nil {
-		if session, err := h.auth.Session().Read(r); err == nil {
-			if principal, _, err := h.auth.Resolve(r.Context(), session.Subject); err == nil {
-				username = principal.Username
-			}
+	if h.auth != nil && h.auth.IsEnabled() {
+		if principal, _, err := h.auth.ResolveRequest(r); err == nil {
+			username = principal.Username
 		}
-		h.auth.Session().Clear(w)
+		h.auth.ClearSession(w)
 	}
 	utils.LogInfo("auth_logout", map[string]interface{}{
 		"src_ip": getClientIP(r),
@@ -169,24 +167,29 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		}})
 		return
 	}
+	mode := h.auth.Mode()
+	methods := []string{"password"}
+	if mode == auth.ModeOIDC {
+		methods = []string{"oidc"}
+	}
 	requestAuth, status := h.authenticateRequest(r)
 	if status != http.StatusOK {
 		writeJSON(w, http.StatusUnauthorized, Response{Code: CodeError, Message: "Authentication required", Data: map[string]interface{}{
 			"enabled":       true,
-			"mode":          "local",
+			"mode":          mode,
 			"authenticated": false,
-			"provider":      "local",
-			"methods":       []string{"password"},
+			"provider":      mode,
+			"methods":       methods,
 		}, Error: &APIError{Type: "AUTH_REQUIRED", RequestID: w.Header().Get("X-Request-ID")}})
 		return
 	}
 	auditFromRequest(r).username = requestAuth.Principal.Username
 	writeJSON(w, http.StatusOK, Response{Code: CodeSuccess, Message: "Authenticated", Data: map[string]interface{}{
 		"enabled":       true,
-		"mode":          "local",
+		"mode":          mode,
 		"authenticated": true,
-		"provider":      "local",
-		"methods":       []string{"password"},
+		"provider":      mode,
+		"methods":       methods,
 		"username":      requestAuth.Principal.Username,
 		"groups":        requestAuth.Principal.Groups,
 	}})

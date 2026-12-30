@@ -298,7 +298,7 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 	withVuln := 0
 	for _, report := range rawReports {
 		report = ensureReportRef(report)
-		if q.Access.Fingerprint != "" && !q.Access.CanRead(report.Cluster, report.Namespace) {
+		if q.Access.Fingerprint != "" && !q.Access.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
 		}
 		hasVuln := hasVulnerabilitiesInReport(report)
@@ -372,7 +372,7 @@ func itemsCanRead(items []Report, access auth.AccessSnapshot) bool {
 		return true
 	}
 	for _, item := range items {
-		if !access.CanRead(item.Cluster, item.Namespace) {
+		if !access.CanRead(item.Cluster, item.Namespace, item.Type) {
 			return false
 		}
 	}

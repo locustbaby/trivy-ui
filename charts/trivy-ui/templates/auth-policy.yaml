@@ -1,0 +1,11 @@
+{{- if include "trivy-ui.hasAuthPolicy" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "trivy-ui.fullname" . }}-auth-policy
+  labels:
+    {{- include "trivy-ui.labels" . | nindent 4 }}
+data:
+  policy.csv: |
+    {{- .Values.auth.policy | trim | nindent 4 }}
+{{- end }}

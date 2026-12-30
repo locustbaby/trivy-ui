@@ -3,8 +3,9 @@ package auth
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
+
+	"trivy-ui/utils"
 
 	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
@@ -35,7 +36,7 @@ type FileStore struct {
 const dummyPasswordHash = "$2b$12$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
 
 func LoadFileStore(path string) (*FileStore, error) {
-	data, err := os.ReadFile(path)
+	data, err := utils.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read auth config %q: %w", path, err)
 	}
@@ -113,20 +114,15 @@ func (s *FileStore) Resolve(_ context.Context, subject string) (Principal, error
 	return Principal{Subject: username, Username: username, Groups: append([]string(nil), user.Groups...)}, nil
 }
 
-func (s *FileStore) ScopesFor(_ context.Context, principal Principal) (ScopeSnapshot, error) {
-	user, ok := s.users[principal.Username]
-	if !ok {
-		return ScopeSnapshot{}, fmt.Errorf("unknown principal")
+func (s *FileStore) policyRules() policyRules {
+	var rules policyRules
+	for username, user := range s.users {
+		rules.permissions = append(rules.permissions, scopePermissions(userSubjectPrefix+username, user.Scopes)...)
 	}
-	rules := append([]ScopeRule(nil), user.Scopes...)
-	for _, groupName := range user.Groups {
-		group, ok := s.groups[groupName]
-		if !ok {
-			return ScopeSnapshot{}, fmt.Errorf("unknown group %q", groupName)
-		}
-		rules = append(rules, group.Scopes...)
+	for groupName, group := range s.groups {
+		rules.permissions = append(rules.permissions, scopePermissions(groupSubjectPrefix+groupName, group.Scopes)...)
 	}
-	return NewScopeSnapshot(rules), nil
+	return rules
 }
 
 func HashPassword(password string) (string, error) {

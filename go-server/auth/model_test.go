@@ -22,14 +22,14 @@ func TestScopeSnapshotMatching(t *testing.T) {
 		{"cluster-c", "private", false},
 	}
 	for _, test := range tests {
-		if got := scope.CanRead(test.cluster, test.namespace); got != test.want {
+		if got := scope.CanRead(test.cluster, test.namespace, "vulnerabilityreports"); got != test.want {
 			t.Errorf("CanRead(%q, %q) = %v, want %v", test.cluster, test.namespace, got, test.want)
 		}
 	}
 }
 
 func TestUnrestrictedScopeIncludesClusterScopedReports(t *testing.T) {
-	if !UnrestrictedScope().CanRead("cluster-a", "_") {
+	if !UnrestrictedScope().CanRead("cluster-a", "_", "clustervulnerabilityreports") {
 		t.Fatal("unrestricted scope must include cluster-scoped reports")
 	}
 }
@@ -57,7 +57,7 @@ func TestAccessSnapshotReportTypeVisibilityMatchesResourceScope(t *testing.T) {
 		NewScopeSnapshot([]ScopeRule{{Cluster: "cluster-a", Namespaces: []string{"team-a"}}}),
 		UnrestrictedScope(),
 	)
-	if !namespacedUser.CanReadReportType("cluster-a", true) || namespacedUser.CanReadReportType("cluster-a", false) {
+	if !namespacedUser.CanReadReportType("cluster-a", "vulnerabilityreports", true) || namespacedUser.CanReadReportType("cluster-a", "clustervulnerabilityreports", false) {
 		t.Fatal("namespaced user scope should expose only namespaced report types")
 	}
 
@@ -65,7 +65,7 @@ func TestAccessSnapshotReportTypeVisibilityMatchesResourceScope(t *testing.T) {
 		NewScopeSnapshot([]ScopeRule{{Cluster: "cluster-a", Namespaces: []string{ClusterScopedNamespace}}}),
 		UnrestrictedScope(),
 	)
-	if clusterUser.CanReadReportType("cluster-a", true) || !clusterUser.CanReadReportType("cluster-a", false) {
+	if clusterUser.CanReadReportType("cluster-a", "vulnerabilityreports", true) || !clusterUser.CanReadReportType("cluster-a", "clustervulnerabilityreports", false) {
 		t.Fatal("cluster-only user scope should expose only cluster-scoped report types")
 	}
 }

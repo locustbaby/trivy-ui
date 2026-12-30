@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/signal"
@@ -292,8 +293,9 @@ func main() {
 	} else {
 
 		if kubeconfigDir != "" {
-			if stat, err := os.Stat(kubeconfigDir); err == nil && stat.IsDir() {
-				files, err := os.ReadDir(kubeconfigDir)
+			if root, err := os.OpenRoot(kubeconfigDir); err == nil {
+				files, err := fs.ReadDir(root.FS(), ".")
+				_ = root.Close()
 				if err != nil {
 					utils.LogError("Failed to read kubeconfig dir", map[string]interface{}{"error": err.Error()})
 				}
@@ -342,22 +344,20 @@ func main() {
 			home := os.Getenv("HOME")
 			kubeconfig = filepath.Join(home, ".kube", "config")
 		}
-		if _, err := os.Stat(kubeconfig); err == nil {
-			if rawConfig, err := clientcmd.LoadFromFile(kubeconfig); err == nil {
-				// Legacy auto-discovery: initialize every reachable context in the file.
-				contextNames := make([]string, 0, len(rawConfig.Contexts))
-				for name := range rawConfig.Contexts {
-					contextNames = append(contextNames, name)
+		if rawConfig, err := clientcmd.LoadFromFile(kubeconfig); err == nil {
+			// Legacy auto-discovery: initialize every reachable context in the file.
+			contextNames := make([]string, 0, len(rawConfig.Contexts))
+			for name := range rawConfig.Contexts {
+				contextNames = append(contextNames, name)
+			}
+			sort.Strings(contextNames) // deterministic first-cluster + stable startup order
+			for _, contextName := range contextNames {
+				displayName := legacyDisplayName(contextName)
+				if !validClusterAlias(displayName) {
+					utils.LogWarning("Skipping kubeconfig context with invalid legacy cluster alias", map[string]interface{}{"cluster": displayName})
+					continue
 				}
-				sort.Strings(contextNames) // deterministic first-cluster + stable startup order
-				for _, contextName := range contextNames {
-					displayName := legacyDisplayName(contextName)
-					if !validClusterAlias(displayName) {
-						utils.LogWarning("Skipping kubeconfig context with invalid legacy cluster alias", map[string]interface{}{"cluster": displayName})
-						continue
-					}
-					clustersToInit = append(clustersToInit, clusterInfo{Name: displayName, Kubeconfig: kubeconfig, Context: contextName})
-				}
+				clustersToInit = append(clustersToInit, clusterInfo{Name: displayName, Kubeconfig: kubeconfig, Context: contextName})
 			}
 		}
 	}
@@ -575,7 +575,7 @@ func main() {
 		}
 	}
 	indexPath := filepath.Join(staticPath, "index.html")
-	if _, err := os.Stat(indexPath); os.IsNotExist(err) {
+	if _, err := utils.ReadFile(indexPath); err != nil {
 		utils.LogWarning("index.html not found", map[string]interface{}{"path": indexPath})
 	} else {
 		utils.LogInfo("Found index.html", map[string]interface{}{"path": indexPath})

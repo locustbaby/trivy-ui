@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Dashboard } from "./components/Dashboard"
 import { ErrorBoundary } from "./components/ErrorBoundary"
 import { LoginPage } from "./components/LoginPage"
-import { api, ApiError } from "./api/client"
+import { api, ApiError, type AuthMe } from "./api/client"
+import { SsoLoginPage } from "./components/SsoLoginPage"
 import { invalidateCached } from "./lib/apiCache"
 import { toast } from "./lib/toast"
 import { CustomErrorPage } from "./components/CustomErrorPage"
@@ -12,11 +13,13 @@ import "./App.css"
 function App() {
   const [state, setState] = useState<"loading" | "login" | "ready" | "unavailable">("loading")
   const [username, setUsername] = useState<string>()
+  const [authMode, setAuthMode] = useState<AuthMe["mode"]>("local")
 
   const checkAuth = useCallback(async () => {
     try {
       const auth = await api.getAuthMe()
       setUsername(auth.username)
+      setAuthMode(auth.mode)
       setState(auth.mode === "none" || auth.authenticated ? "ready" : "login")
     } catch (err) {
       setState(err instanceof ApiError && err.status === 503 ? "unavailable" : "login")
@@ -60,7 +63,7 @@ function App() {
   if (state === "login") {
     return (
       <>
-        <LoginPage onLogin={checkAuth} />
+        {authMode === "oidc" ? <SsoLoginPage /> : <LoginPage onLogin={checkAuth} />}
         <ToastHost />
       </>
     )

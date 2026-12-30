@@ -15,7 +15,7 @@ A modern, high-performance web dashboard for visualizing, auditing, and analyzin
 - 🛡️ **Comprehensive Trivy Operator Support**: Automatically discovers all Trivy CRDs — Vulnerability, ConfigAudit, RBAC Assessment, Exposed Secrets, Infra Assessment, Compliance, and SBOM (including cluster-scoped variants).
 - 📊 **Executive & Engineering Views**: Equal-height symmetrical layouts featuring 30-day vulnerability volume, scan breakdown matrices, and top vulnerable workloads.
 - 🗂️ **Modern UX & Navigation**: Resizable sidebar (220px–480px) with persistent width, Aqua Security semantic iconography, and instant type search.
-- 🔐 **Authentication & Fine-Grained RBAC**: File-backed local authentication (`auth.yaml`) with user/group scopes, browser password manager integration, and anti-timing protections.
+- 🔐 **Authentication & Fine-Grained RBAC**: OIDC single sign-on or local users (`auth.yaml`), with a Casbin policy by cluster, namespace and report type, browser password manager integration, and anti-timing protections.
 - ⚡ **High-Performance Architecture**: Informer-based in-memory caching with disk snapshot persistence, sub-millisecond response times, and background polling sleep when tabs are inactive.
 
 ---

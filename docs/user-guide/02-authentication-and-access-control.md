@@ -98,14 +98,94 @@ AUTH_COOKIE_SECURE="false" \
 go run .
 ```
 
+## Single sign-on with OIDC
+
+Trivy UI can sign users in through any OpenID Connect provider that supports
+discovery, using the authorization code flow with PKCE.
+
+1. Register a web application at the provider with the redirect URL
+   `https://<host>/api/v1/auth/oidc/callback`.
+2. Create the Secret:
+
+   ```bash
+   kubectl create secret generic trivy-ui-oidc \
+     --from-literal=client-secret="$CLIENT_SECRET" \
+     --from-literal=session-secret="$(openssl rand -hex 32)"
+   ```
+
+3. Set the chart values. OIDC has no built-in users, so a policy is required:
+
+   ```yaml
+   auth:
+     mode: oidc
+     oidc:
+       issuerURL: https://idp.example.com
+       clientID: trivy-ui
+       redirectURL: https://trivy.example.com/api/v1/auth/oidc/callback
+     policy: |
+       p, role:admin, *, *, *, allow
+       p, role:admin, *, _, *, allow
+       g, group:platform, role:admin
+   ```
+
+- The user name is the `email` claim, compared in lowercase. An address that the
+  provider marks as unverified is refused. Use `usernameClaim` for another claim.
+- Groups come from the `groups` claim. Many providers send it only after it is
+  configured for the application, or need an extra entry in `scopes`.
+- Claims that are missing from the ID token are read from the user info endpoint.
+- A user whom the policy grants nothing cannot sign in.
+- Groups are read at sign-in. A change at the provider takes effect when the
+  session ends (`auth.session.duration`).
+
+## Access policy
+
+The policy adds roles, report types and deny rules to the scopes of `auth.yaml`.
+It is required for `oidc` and optional for `local`, where both sources are
+combined. Rules are evaluated by [Casbin](https://casbin.org):
+
+```csv
+# p, subject, cluster, namespace, report type, allow|deny
+p, role:viewer, *, *, *, allow
+p, role:viewer, *, *, exposedsecretreports, deny
+p, role:team-a, prod, team-a, *, allow
+p, user:sam@example.com, prod, team-b, vulnerabilityreports, allow
+
+# g, subject, role
+g, group:developers, role:viewer
+g, group:team-a, role:team-a
+g, *, role:viewer
+```
+
+- A subject is `user:<name>`, `group:<name>`, `role:<name>`, or `*` for every
+  signed-in user. Roles can be granted to other roles.
+- Everything is denied unless a rule allows it. A `deny` from the user, any of
+  their groups or any role wins over every `allow`.
+- Cluster, namespace and report type are an exact name or `*`. As in scopes,
+  namespace `*` does not include cluster-scoped reports; those are `_`.
+- Report types are resource names, such as `vulnerabilityreports`,
+  `configauditreports`, `exposedsecretreports`, `rbacassessmentreports` and
+  `sbomreports`.
+- The server refuses to start with a policy that it cannot read completely.
+
+Trend history recorded before report types were stored is hidden from users who
+may read only some types of a namespace.
+
 ## Environment variable reference
 
 | Variable | Default | Description |
 |---|---|---|
-| `AUTH_MODE` | `none` | `none` (disabled) or `local` (file-backed authentication enabled) |
+| `AUTH_MODE` | `none` | `none` (disabled), `local` (users in `auth.yaml`) or `oidc` (single sign-on) |
 | `AUTH_LOCAL_BACKEND` | `file` | Storage backend for local authentication (`file`) |
 | `AUTH_FILE_PATH` | `/etc/trivy-ui/auth/auth.yaml` | Filesystem path to the `auth.yaml` configuration file |
-| `AUTH_SESSION_SECRET` | *(empty)* | 32+ byte secret used to sign and encrypt session cookies |
+| `AUTH_POLICY_PATH` | *(empty)* | Path to the access policy in CSV. Required for `oidc` |
+| `AUTH_OIDC_ISSUER_URL` | *(empty)* | Issuer URL of the identity provider |
+| `AUTH_OIDC_CLIENT_ID` | *(empty)* | Client ID |
+| `AUTH_OIDC_CLIENT_SECRET` | *(empty)* | Client secret |
+| `AUTH_OIDC_REDIRECT_URL` | *(empty)* | Absolute URL that ends with `/api/v1/auth/oidc/callback` |
+| `AUTH_OIDC_SCOPES` | `openid email profile` | Requested scopes, separated by spaces |
+| `AUTH_OIDC_USERNAME_CLAIM` | `email` | Claim that holds the user name |
+| `AUTH_OIDC_GROUPS_CLAIM` | `groups` | Claim that holds the groups |
+| `AUTH_SESSION_SECRET` | *(empty)* | 32+ byte secret used to sign session cookies |
 | `AUTH_SESSION_DURATION` | `12h` | Session validity duration (e.g. `12h`, `24h`, `7d`) |
 | `AUTH_COOKIE_SECURE` | `true` | When `true`, session cookies require HTTPS. Set `false` for plain HTTP/localhost |
 | `AUTH_COOKIE_SAME_SITE` | `lax` | Cookie SameSite policy: `lax`, `strict`, or `none` |

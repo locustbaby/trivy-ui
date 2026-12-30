@@ -4,7 +4,7 @@ Trivy UI provides a lightweight, RESTful JSON API for querying vulnerability rep
 
 ## Authentication & Headers
 
-When local authentication is enabled (`AUTH_MODE=local`), all protected API endpoints require an active session cookie obtained via `/api/v1/auth/login`.
+When authentication is enabled, all protected API endpoints require an active session cookie, obtained via `/api/v1/auth/login` (`AUTH_MODE=local`) or `/api/v1/auth/oidc/login` (`AUTH_MODE=oidc`).
 
 Every response includes an `X-Request-ID` header for tracing and correlation in structured access logs.
 
@@ -21,6 +21,8 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `GET` | `/api/v1/reports/{cluster}/{type}/{namespace}/{name}` | Get complete report details (on-demand K8s query) | Public / Scoped |
 | `GET` | `/api/v1/overview` | Aggregated severity counts, trends, and top workloads | Public / Scoped |
 | `POST` | `/api/v1/auth/login` | Authenticate with username and password | Public |
+| `GET` | `/api/v1/auth/oidc/login` | Redirect to the identity provider; `returnTo` is a local path | Public |
+| `GET` | `/api/v1/auth/oidc/callback` | Finish single sign-on | Public |
 | `POST` | `/api/v1/auth/logout` | Invalidate current session and clear cookie | Authenticated |
 | `GET` | `/api/v1/auth/me` | Return current user profile, roles, and scopes | Public |
 | `GET` | `/healthz` | Liveness health check | Public |

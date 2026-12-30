@@ -335,7 +335,15 @@ tolerations:
 | `env.STATIC_PATH` | Static assets path | `trivy-dashboard/dist` |
 | `env.LOG_LEVEL` | Logging level | `info` |
 | `env.CORS_ALLOWED_ORIGINS` | Credentialed cross-origin browser origins | `""` |
-| `auth.mode` | Authentication mode (`none` or `local`) | `none` |
+| `auth.mode` | Authentication mode (`none`, `local` or `oidc`) | `none` |
+| `auth.policy` | Access policy in CSV; required for `oidc` | `""` |
+| `auth.oidc.issuerURL` | Issuer URL of the identity provider | `""` |
+| `auth.oidc.clientID` | Client ID | `""` |
+| `auth.oidc.redirectURL` | `https://<host>/api/v1/auth/oidc/callback` | `""` |
+| `auth.oidc.existingSecret` | Secret with the client secret and session secret | `trivy-ui-oidc` |
+| `auth.oidc.scopes` | Requested scopes | `[openid, email, profile]` |
+| `auth.oidc.usernameClaim` | Claim that holds the user name | `email` |
+| `auth.oidc.groupsClaim` | Claim that holds the groups | `groups` |
 | `auth.session.cookieSameSite` | Session cookie policy (`lax`, `strict`, `none`); empty derives `none` for explicit CORS origins | `""` |
 | `kubeconfigs.create` | Create kubeconfig secret | `true` |
 | `kubeconfigs.enabled` | Mount the kubeconfig secret | `true` |

@@ -15,8 +15,8 @@ import (
 const CookieName = "trivy-ui-session"
 
 type Session struct {
-	Subject string
-	Expiry  time.Time
+	Principal Principal
+	Expiry    time.Time
 }
 
 type CookieSessionManager struct {
@@ -24,11 +24,14 @@ type CookieSessionManager struct {
 	duration time.Duration
 	secure   bool
 	sameSite http.SameSite
+	purpose  string
 }
 
 type sessionPayload struct {
-	Subject string `json:"sub"`
-	Expiry  int64  `json:"exp"`
+	Subject  string   `json:"sub"`
+	Username string   `json:"name,omitempty"`
+	Groups   []string `json:"groups,omitempty"`
+	Expiry   int64    `json:"exp"`
 }
 
 func NewCookieSessionManager(secret []byte, duration time.Duration, secure bool, sameSite string) (*CookieSessionManager, error) {
@@ -50,15 +53,14 @@ func NewCookieSessionManager(secret []byte, duration time.Duration, secure bool,
 
 func (m *CookieSessionManager) Create(w http.ResponseWriter, principal Principal) error {
 	expiry := time.Now().Add(m.duration).UTC()
-	payload := sessionPayload{Subject: principal.Subject, Expiry: expiry.Unix()}
+	payload := sessionPayload{Subject: principal.Subject, Username: principal.Username, Groups: principal.Groups, Expiry: expiry.Unix()}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	value := base64.RawURLEncoding.EncodeToString(raw) + "." + m.sign(raw)
 	http.SetCookie(w, &http.Cookie{
 		Name:     CookieName,
-		Value:    value,
+		Value:    m.seal(m.purpose, raw),
 		Path:     "/",
 		Expires:  expiry,
 		MaxAge:   int(m.duration.Seconds()),
@@ -74,14 +76,9 @@ func (m *CookieSessionManager) Read(r *http.Request) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	parts := strings.Split(cookie.Value, ".")
-	if len(parts) != 2 {
-		return Session{}, fmt.Errorf("invalid session")
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(parts[0])
-	providedMAC, macErr := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil || macErr != nil || !hmac.Equal(providedMAC, m.mac(raw)) {
-		return Session{}, fmt.Errorf("invalid session signature")
+	raw, err := m.open(m.purpose, cookie.Value)
+	if err != nil {
+		return Session{}, err
 	}
 	var payload sessionPayload
 	if err := json.Unmarshal(raw, &payload); err != nil || payload.Subject == "" {
@@ -91,7 +88,7 @@ func (m *CookieSessionManager) Read(r *http.Request) (Session, error) {
 	if !expiry.After(time.Now()) {
 		return Session{}, fmt.Errorf("session expired")
 	}
-	return Session{Subject: payload.Subject, Expiry: expiry}, nil
+	return Session{Principal: Principal{Subject: payload.Subject, Username: payload.Username, Groups: payload.Groups}, Expiry: expiry}, nil
 }
 
 func (m *CookieSessionManager) Clear(w http.ResponseWriter) {
@@ -111,12 +108,27 @@ func parseSameSite(value string) (http.SameSite, error) {
 	}
 }
 
-func (m *CookieSessionManager) sign(raw []byte) string {
-	return base64.RawURLEncoding.EncodeToString(m.mac(raw))
+func (m *CookieSessionManager) seal(purpose string, raw []byte) string {
+	return base64.RawURLEncoding.EncodeToString(raw) + "." + base64.RawURLEncoding.EncodeToString(m.mac(purpose, raw))
 }
 
-func (m *CookieSessionManager) mac(raw []byte) []byte {
+func (m *CookieSessionManager) open(purpose, value string) ([]byte, error) {
+	encoded, signature, ok := strings.Cut(value, ".")
+	if !ok {
+		return nil, fmt.Errorf("invalid session")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(encoded)
+	providedMAC, macErr := base64.RawURLEncoding.DecodeString(signature)
+	if err != nil || macErr != nil || !hmac.Equal(providedMAC, m.mac(purpose, raw)) {
+		return nil, fmt.Errorf("invalid session signature")
+	}
+	return raw, nil
+}
+
+// mac binds the purpose, so that one kind of cookie is never accepted as another.
+func (m *CookieSessionManager) mac(purpose string, raw []byte) []byte {
 	h := hmac.New(sha256.New, m.secret)
+	_, _ = h.Write([]byte(purpose))
 	_, _ = h.Write(raw)
 	return h.Sum(nil)
 }

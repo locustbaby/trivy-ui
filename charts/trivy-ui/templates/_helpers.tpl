@@ -68,9 +68,56 @@ Create the namespace name
 {{- default .Release.Namespace .Values.namespace }}
 {{- end }}
 
+{{- define "trivy-ui.validateAuth" -}}
+{{- $auth := .Values.auth -}}
+{{- if not (has $auth.mode (list "none" "local" "oidc")) }}
+{{- fail "auth.mode must be one of: none, local, oidc" }}
+{{- end }}
+{{- if eq $auth.mode "local" }}
+{{- if ne $auth.local.backend "file" }}
+{{- fail "auth.local.backend must be file" }}
+{{- end }}
+{{- if or (empty $auth.local.existingSecret) (empty $auth.local.configKey) (empty $auth.local.sessionSecretKey) }}
+{{- fail "auth.local.existingSecret, auth.local.configKey and auth.local.sessionSecretKey are required when auth.mode=local" }}
+{{- end }}
+{{- end }}
+{{- if eq $auth.mode "oidc" }}
+{{- range $key := list "issuerURL" "clientID" "redirectURL" "existingSecret" "clientSecretKey" "sessionSecretKey" }}
+{{- if empty (index $auth.oidc $key) }}
+{{- fail (printf "auth.oidc.%s is required when auth.mode=oidc" $key) }}
+{{- end }}
+{{- end }}
+{{- if empty $auth.policy }}
+{{- fail "auth.policy is required when auth.mode=oidc" }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "trivy-ui.hasAuthPolicy" -}}
+{{- if and (ne .Values.auth.mode "none") .Values.auth.policy }}true{{ end -}}
+{{- end }}
+
+{{- define "trivy-ui.podAnnotations" -}}
+{{- $annotations := dict -}}
+{{- if ne .Values.auth.mode "none" }}
+{{- $_ := set $annotations "checksum/trivy-ui-auth" (include "trivy-ui.authSecretChecksum" .) -}}
+{{- end }}
+{{- if include "trivy-ui.hasAuthPolicy" . }}
+{{- $_ := set $annotations "checksum/trivy-ui-auth-policy" (sha256sum .Values.auth.policy) -}}
+{{- end }}
+{{- if and .Values.kubeconfigs.enabled .Values.kubeconfigs.secretName }}
+{{- $_ := set $annotations "checksum/trivy-ui-kubeconfigs" (include "trivy-ui.kubeconfigSecretChecksum" .) -}}
+{{- end }}
+{{- with merge $annotations (.Values.podAnnotations | default dict) }}
+{{- toYaml . }}
+{{- end }}
+{{- end }}
+
 {{- define "trivy-ui.authSecretChecksum" -}}
-{{- $secret := lookup "v1" "Secret" (include "trivy-ui.namespace" .) .Values.auth.local.existingSecret -}}
-{{- if $secret }}{{ sha256sum (toJson $secret.data) }}{{ else }}{{ .Values.auth.local.existingSecret | sha256sum }}{{ end }}
+{{- $name := .Values.auth.local.existingSecret -}}
+{{- if eq .Values.auth.mode "oidc" }}{{ $name = .Values.auth.oidc.existingSecret }}{{ end -}}
+{{- $secret := lookup "v1" "Secret" (include "trivy-ui.namespace" .) $name -}}
+{{- if $secret }}{{ sha256sum (toJson $secret.data) }}{{ else }}{{ $name | sha256sum }}{{ end }}
 {{- end }}
 
 {{- define "trivy-ui.kubeconfigSecretChecksum" -}}

@@ -179,6 +179,8 @@ func (r *Router) Setup(staticPath string) {
 		}
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	})
+	r.mux.HandleFunc("GET /api/v1/auth/oidc/login", r.handler.OIDCLogin)
+	r.mux.HandleFunc("GET "+auth.OIDCCallbackPath, r.handler.OIDCCallback)
 	r.mux.HandleFunc("/api/v1/auth/me", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodGet || req.Method == http.MethodOptions {
 			r.handler.Me(w, req)
