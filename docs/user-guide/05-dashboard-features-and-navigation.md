@@ -19,7 +19,8 @@ the top right sets a light or dark theme, or that of the system, and its colour.
 
 ![Cluster Overview](../images/user-guide/cluster-overview.png)
 
-- Findings of all report types by severity, how many of them are vulnerabilities, and their 30-day trend. The trend appears after two hourly records.
+- Findings of all report types by severity, how many of them are vulnerabilities, and their 30-day trend.
+  A vulnerability counts for every container that has it; the number *in images* counts every image once. The trend appears after two hourly records.
 - **Top workloads** and **Top namespaces**: where to start. Select a row to open it.
 - **Report types**: the critical and high findings of each type, and how many of its reports are clean. Types without
   severities, such as an SBOM, only show how many reports there are.

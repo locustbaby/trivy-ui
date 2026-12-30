@@ -152,6 +152,7 @@ type WorkloadSummary struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	// The scanned resource and its container, absent where the operator does not name them.
+	Kind      string `json:"kind,omitempty"`
 	Resource  string `json:"resource,omitempty"`
 	Container string `json:"container,omitempty"`
 	Type      string `json:"type"`
@@ -173,8 +174,10 @@ type NamespaceSummary struct {
 }
 
 type ClusterOverview struct {
-	TotalReports           int                      `json:"total_reports"`
-	SeverityTotals         SeverityTotals           `json:"severity_totals"`
+	TotalReports   int            `json:"total_reports"`
+	SeverityTotals SeverityTotals `json:"severity_totals"`
+	// Vulnerabilities with every image counted once, however many containers run it.
+	Images                 ImageTotals              `json:"images"`
 	ScanTypesBreakdown     map[string]TypeBreakdown `json:"scan_types_breakdown"`
 	TopVulnerableWorkloads []WorkloadSummary        `json:"top_vulnerable_workloads"`
 	VulnerableClusters     []ClusterSummary         `json:"vulnerable_clusters,omitempty"`
@@ -1262,6 +1265,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 	nsScores := make(map[string]*NamespaceSummary)
 	clusterScores := make(map[string]*ClusterSummary)
 	matches := filter.matcher()
+	images := imageCounter{}
 	for _, report := range h.reportSummaries() {
 		if !matches(report) || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
@@ -1270,6 +1274,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		counts := countSeverities(report)
 		critical, high := counts.Critical, counts.High
 		overview.SeverityTotals.add(counts)
+		images.add(report, counts)
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
 		if isRated(report) {
@@ -1301,6 +1306,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		clusterScores[report.Cluster].Critical += critical
 		clusterScores[report.Cluster].High += high
 	}
+	overview.Images = images.totals()
 	overview.TopVulnerableWorkloads = topWorkloads(workloadScores)
 	if filter.cluster == "" {
 		for _, cluster := range clusterScores {

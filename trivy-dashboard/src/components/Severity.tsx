@@ -6,7 +6,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react"
-import type { SeverityTotals, TypeBreakdown } from "../api/client"
+import type { ClusterOverview, SeverityTotals } from "../api/client"
 import {
   SEVERITIES,
   severityBadge,
@@ -35,13 +35,12 @@ function SeverityIcon({ severity }: { severity: FindingSeverity }) {
   return <Icon className={cn("h-5 w-5", severityText(severity))} />
 }
 
-interface SeverityCardsProps {
-  totals: SeverityTotals
-  types: Record<string, TypeBreakdown>
-}
-
-/** Totals cover every report type, so each says how many of them are vulnerabilities. */
-export function SeverityCards({ totals, types }: SeverityCardsProps) {
+/**
+ * Totals cover every report type and count an image once per container, so each says how many are
+ * vulnerabilities, and how many of those remain with every image counted once.
+ */
+export function SeverityCards({ overview }: { overview: ClusterOverview }) {
+  const { severity_totals: totals, scan_types_breakdown: types, images } = overview
   const vulnerabilities = (severity: FindingSeverity) =>
     Object.entries(types)
       .filter(([type]) => type.includes("vulnerabilityreports"))
@@ -62,6 +61,11 @@ export function SeverityCards({ totals, types }: SeverityCardsProps) {
               {totals[severity].toLocaleString()}
             </div>
             <p className="text-xs">{vulnerabilities(severity).toLocaleString()} vulnerabilities</p>
+            {images.count > 0 && (
+              <p className="text-xs">
+                {images[severity].toLocaleString()} in {images.count.toLocaleString()} images
+              </p>
+            )}
           </CardContent>
         </Card>
       ))}

@@ -40,10 +40,7 @@ export function FleetOverview({ clusters, onSelectCluster }: FleetOverviewProps)
 
   return (
     <>
-      <SeverityCards
-        totals={overview.data.severity_totals}
-        types={overview.data.scan_types_breakdown}
-      />
+      <SeverityCards overview={overview.data} />
       <TrendChart points={fleet} />
       <Card className="p-2">
         <Table>

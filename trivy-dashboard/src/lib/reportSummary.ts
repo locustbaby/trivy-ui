@@ -23,6 +23,16 @@ export interface ReportSummary {
   controls?: { total: number; failed: number }
 }
 
+/** The end that a Deployment gives the names of its ReplicaSets, in the alphabet of Kubernetes. */
+const TEMPLATE_HASH = /-[bcdfghjklmnpqrstvwxz2456789]{6,10}$/
+
+/** A ReplicaSet of a Deployment changes its name with every release, so the Deployment is named instead. */
+export function owner(kind: string, name: string): { kind: string; name: string } {
+  return kind === "ReplicaSet" && TEMPLATE_HASH.test(name)
+    ? { kind: "Deployment", name: name.replace(TEMPLATE_HASH, "") }
+    : { kind, name }
+}
+
 /** What was scanned, in words shorter than the name of the report. */
 export const scannedName = (resource: string, container?: string) =>
   container && container !== resource ? `${resource} / ${container}` : resource
@@ -43,8 +53,10 @@ export function summarizeReport(report: Report): ReportSummary {
   const repository = asText(artifact.repository)
   const tag = asText(artifact.tag)
   return {
-    kind: field("trivy-operator.resource.kind"),
-    name: field("trivy-operator.resource.name") || asText(summary.title) || report.name,
+    ...owner(
+      field("trivy-operator.resource.kind"),
+      field("trivy-operator.resource.name") || asText(summary.title) || report.name,
+    ),
     container: field("trivy-operator.container.name"),
     image: repository && tag ? `${repository}:${tag}` : repository,
     scannedAt: asText(body.updateTimestamp) || report.updated_at || "",

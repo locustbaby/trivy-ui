@@ -9,6 +9,7 @@ func newWorkloadSummary(report Report) *WorkloadSummary {
 		Cluster:   report.Cluster,
 		Namespace: report.Namespace,
 		Name:      report.Name,
+		Kind:      resourceField(report, resourceKindKey),
 		Resource:  resourceField(report, resourceNameKey),
 		Container: resourceField(report, containerNameKey),
 		Type:      report.Type,

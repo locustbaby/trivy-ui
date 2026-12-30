@@ -60,6 +60,7 @@ func isRated(report Report) bool {
 }
 
 const (
+	resourceKindKey  = "trivy-operator.resource.kind"
 	resourceNameKey  = "trivy-operator.resource.name"
 	containerNameKey = "trivy-operator.container.name"
 )
