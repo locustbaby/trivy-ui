@@ -21,7 +21,8 @@ type ReportQuery struct {
 	Namespaces     []string
 	Search         string
 	OnlyVulnerable bool
-	SortBySeverity bool
+	Sort           string // severity, critical, high, medium, low or scanned; otherwise by name
+	Ascending      bool
 	Page           int
 	PageSize       int
 	Access         auth.AccessSnapshot
@@ -338,8 +339,8 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 		}
 	}
 
-	if q.SortBySeverity {
-		sortBySeverity(filteredReports)
+	if order, ok := reportOrders[q.Sort]; ok {
+		sortReports(filteredReports, order, q.Ascending)
 	} else {
 		sort.Slice(filteredReports, func(i, j int) bool {
 			return filteredReports[i].SortKey < filteredReports[j].SortKey
@@ -357,17 +358,47 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 	}
 }
 
-func sortBySeverity(reports []Report) {
+type severityCounts [4]int
+
+// reportOrders gives the value that reports are ordered by first.
+var reportOrders = map[string]func(Report, severityCounts) int64{
+	"severity": func(_ Report, counts severityCounts) int64 { return int64(counts[0]) },
+	"critical": func(_ Report, counts severityCounts) int64 { return int64(counts[0]) },
+	"high":     func(_ Report, counts severityCounts) int64 { return int64(counts[1]) },
+	"medium":   func(_ Report, counts severityCounts) int64 { return int64(counts[2]) },
+	"low":      func(_ Report, counts severityCounts) int64 { return int64(counts[3]) },
+	"scanned":  func(report Report, _ severityCounts) int64 { return scannedAt(report).Unix() },
+}
+
+func scannedAt(report Report) time.Time {
+	data, _ := report.Data.(map[string]interface{})
+	if nested, ok := data["report"].(map[string]interface{}); ok {
+		data = nested
+	}
+	text, _ := data["updateTimestamp"].(string)
+	if scanned, err := time.Parse(time.RFC3339, text); err == nil {
+		return scanned
+	}
+	return report.UpdatedAt
+}
+
+// sortReports puts the highest value first. Reports with the same value follow by severity, then by name.
+func sortReports(reports []Report, order func(Report, severityCounts) int64, ascending bool) {
 	type ranked struct {
 		report Report
-		counts [4]int
+		value  int64
+		counts severityCounts
 	}
 	ranking := make([]ranked, len(reports))
 	for i, report := range reports {
 		critical, high, medium, low := extractSummaryCounts(report)
-		ranking[i] = ranked{report: report, counts: [4]int{critical, high, medium, low}}
+		counts := severityCounts{critical, high, medium, low}
+		ranking[i] = ranked{report: report, value: order(report, counts), counts: counts}
 	}
 	sort.Slice(ranking, func(i, j int) bool {
+		if ranking[i].value != ranking[j].value {
+			return (ranking[i].value > ranking[j].value) != ascending
+		}
 		for level, count := range ranking[i].counts {
 			if other := ranking[j].counts[level]; count != other {
 				return count > other
@@ -387,7 +418,8 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces     []string `json:"namespaces"`
 		Search         string   `json:"search"`
 		OnlyVulnerable bool     `json:"onlyVulnerable"`
-		SortBySeverity bool     `json:"sortBySeverity"`
+		Sort           string   `json:"sort"`
+		Ascending      bool     `json:"ascending"`
 		Access         string   `json:"access"`
 		Generation     uint64   `json:"generation"`
 	}{
@@ -396,7 +428,8 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces:     normalizeQueryValues(q.Namespaces),
 		Search:         strings.ToLower(q.Search),
 		OnlyVulnerable: q.OnlyVulnerable,
-		SortBySeverity: q.SortBySeverity,
+		Sort:           q.Sort,
+		Ascending:      q.Ascending,
 		Access:         q.Access.Fingerprint,
 		Generation:     generation,
 	}

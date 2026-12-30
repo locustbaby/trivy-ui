@@ -23,6 +23,10 @@ export interface ReportSummary {
   controls?: { total: number; failed: number }
 }
 
+/** What was scanned, in words shorter than the name of the report. */
+export const scannedName = (resource: string, container?: string) =>
+  container && container !== resource ? `${resource} / ${container}` : resource
+
 /** Reads the fields of a list entry; the operator labels name the scanned resource. */
 export function summarizeReport(report: Report): ReportSummary {
   const data = asObject(report.data)

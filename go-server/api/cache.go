@@ -2084,9 +2084,7 @@ func (c *Cache) GetOverviewData(clusterFilter string) *ClusterOverview {
 		if cCount > 0 || hCount > 0 {
 			wKey := fmt.Sprintf("%s:%s:%s:%s", report.Cluster, report.Namespace, report.Type, report.Name)
 			if _, exists := workloadScores[wKey]; !exists {
-				workloadScores[wKey] = &WorkloadSummary{
-					Cluster: report.Cluster, Namespace: report.Namespace, Name: report.Name, Type: report.Type,
-				}
+				workloadScores[wKey] = newWorkloadSummary(report)
 			}
 			workloadScores[wKey].Critical += cCount
 			workloadScores[wKey].High += hCount
@@ -2107,18 +2105,7 @@ func (c *Cache) GetOverviewData(clusterFilter string) *ClusterOverview {
 		}
 	}
 
-	for _, w := range workloadScores {
-		overview.TopVulnerableWorkloads = append(overview.TopVulnerableWorkloads, *w)
-	}
-	sort.Slice(overview.TopVulnerableWorkloads, func(i, j int) bool {
-		if overview.TopVulnerableWorkloads[i].Critical != overview.TopVulnerableWorkloads[j].Critical {
-			return overview.TopVulnerableWorkloads[i].Critical > overview.TopVulnerableWorkloads[j].Critical
-		}
-		return overview.TopVulnerableWorkloads[i].High > overview.TopVulnerableWorkloads[j].High
-	})
-	if len(overview.TopVulnerableWorkloads) > 5 {
-		overview.TopVulnerableWorkloads = overview.TopVulnerableWorkloads[:5]
-	}
+	overview.TopVulnerableWorkloads = topWorkloads(workloadScores)
 
 	if clusterFilter == "" {
 		for _, cScore := range clusterScores {

@@ -28,6 +28,8 @@ export interface Finding {
   /** What the entries are filtered by: a severity, a result, or a kind of component. */
   group: string
   badge: string
+  /** Vulnerabilities only: a version without it is released. */
+  fixable?: boolean
   details: FindingDetail[]
 }
 
@@ -64,13 +66,15 @@ function vulnerability(item: JsonObject): Finding {
   const name = asText(item.resource) || asText(item.packageName)
   const installed = asText(item.installedVersion)
   const fixed = asText(item.fixedVersion)
+  const versions = [installed, fixed].filter(Boolean).join(" → ")
   const severity = severityOf(item)
   return {
     key: [id, name, installed, asText(item.target)].join("|"),
     title: id,
-    subtitle: joined(`${name} ${installed}`.trim(), asText(item.title)),
+    subtitle: joined(`${name} ${versions}`.trim(), asText(item.title)),
     group: severity,
     badge: severity,
+    fixable: fixed !== "",
     details: present([
       { label: "Summary", value: asText(item.title) },
       { label: "Description", value: asText(item.description) },

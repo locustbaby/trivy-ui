@@ -12,8 +12,8 @@ page. Every view has its own URL, so any page can be bookmarked or shared.
 - **Namespaces** lists the namespaces that have reports, with the count of their worst severity. A filter
   appears when there are more than eight.
 
-The button beside the page title, or `Ctrl`/`Cmd` + `B`, reduces the sidebar to icons. The theme follows the system until
-you change it at the top right.
+The button beside the page title, or `Ctrl`/`Cmd` + `B`, reduces the sidebar to icons. The menu at
+the top right sets a light or dark theme, or that of the system, and its colour. The browser remembers both.
 
 ## Cluster overview
 
@@ -30,7 +30,8 @@ you change it at the top right.
 
 The buttons above the list are the report types found in this place, with their critical and high findings. Select one
 or more to narrow the list; with none selected, all types are shown together. **Issues only** hides reports without
-findings, and the search covers names, namespaces and images.
+findings, and the search covers names, namespaces and images. Select the head of a column to sort by it, once more to turn
+the order around.
 
 Report types are discovered from the custom resource definitions of the cluster. A type appears once it has reports, so
 a scan that is turned off in Trivy Operator does not leave an empty button. The last column is the setting in the Helm
@@ -51,7 +52,7 @@ chart of the operator.
 ![Report Details](../images/user-guide/report-details.png)
 
 Every report opens as one list. Select a row for its details, such as the fixed version of a package or how to repair a
-failed check. Filter by severity or search in everything the report contains. `Esc` or the back button closes it and
+failed check. **Fixable** keeps the vulnerabilities that a newer version of the package repairs. Filter by severity or search in everything the report contains. `Esc` or the back button closes it and
 returns to the same place in the list.
 
 **Compliance** reports list the controls of a benchmark. *Manual* controls cannot be checked by the operator. The

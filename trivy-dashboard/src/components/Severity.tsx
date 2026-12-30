@@ -4,6 +4,7 @@ import {
   SEVERITIES,
   severityBadge,
   severityCard,
+  severityColumn,
   severityText,
   type FindingSeverity,
 } from "@/lib/severity"
@@ -60,17 +61,13 @@ export function SeverityCounts({ counts }: { counts: SeverityTotals }) {
   ))
 }
 
-/** Narrow screens keep the two severities that decide what to open first. */
-const column = (severity: FindingSeverity) =>
-  cn("w-20 text-center", severity !== "critical" && severity !== "high" && "hidden md:table-cell")
-
 interface SeverityColumnsProps {
   severities?: FindingSeverity[]
 }
 
 export function SeverityHeads({ severities = SEVERITIES }: SeverityColumnsProps) {
   return severities.map((severity) => (
-    <TableHead key={severity} className={cn(column(severity), "capitalize")}>
+    <TableHead key={severity} className={cn(severityColumn(severity), "capitalize")}>
       {severity}
     </TableHead>
   ))
@@ -84,7 +81,7 @@ export function SeverityCells({
   return severities.map((severity) => {
     const count = counts?.[severity]
     return (
-      <TableCell key={severity} className={cn(column(severity), "tabular-nums")}>
+      <TableCell key={severity} className={cn(severityColumn(severity), "tabular-nums")}>
         {count ? (
           <Badge variant="outline" className={severityBadge(severity)}>
             {compact.format(count)}

@@ -58,7 +58,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
     if (!cluster && onlyCluster) update({ cluster: onlyCluster }, { replace: true })
   }, [cluster, onlyCluster, update])
 
-  const page = [cluster, selectedNamespaces, view.types].join("|")
+  const { by, ascending } = view.sort
+  const page = [cluster, selectedNamespaces, view.types, by, ascending].join("|")
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [page])

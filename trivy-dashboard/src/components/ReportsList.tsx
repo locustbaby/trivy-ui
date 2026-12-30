@@ -1,19 +1,21 @@
 import { useCallback, useMemo } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { type Report, type ReportListQuery, type ReportRef } from "../api/client"
+import { type Report, type ReportListQuery, type ReportRef, type ReportSort } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { summarizeReport } from "../lib/reportSummary"
+import { scannedName, summarizeReport } from "../lib/reportSummary"
+import { SEVERITIES, severityColumn } from "../lib/severity"
 import { queries } from "../lib/queries"
 import { cn, timeAgo } from "../lib/utils"
 import { LinkRow } from "./LinkRow"
 import { LoadMore } from "./LoadMore"
-import { SeverityCells, SeverityHeads } from "./Severity"
+import { SeverityCells } from "./Severity"
+import { SortHead } from "./SortHead"
 import { EmptyState, ErrorState, LoadingState } from "./States"
 import { TypeIcon } from "./TypeIcon"
 import { Card } from "./ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table"
 
-const TIME_COLUMN = "hidden w-24 whitespace-nowrap text-right text-muted-foreground lg:table-cell"
+const TIME_COLUMN = "hidden w-28 whitespace-nowrap text-right text-muted-foreground lg:table-cell"
 
 const reportKey = (report: Report) => [report.type, report.namespace, report.name].join("/")
 
@@ -43,11 +45,7 @@ function ReportRow({ report, showNamespace, onSelect }: ReportRowProps) {
           <TypeIcon type={type} />
         </span>
       }
-      title={
-        summary.container && summary.container !== summary.name
-          ? `${summary.name} / ${summary.container}`
-          : summary.name
-      }
+      title={scannedName(summary.name, summary.container)}
       hint={name}
       detail={details.join(" · ")}
       onClick={() => onSelect({ cluster, namespace, type, name })}
@@ -66,10 +64,11 @@ function ReportRow({ report, showNamespace, onSelect }: ReportRowProps) {
 interface ReportsListProps {
   query: Omit<ReportListQuery, "page" | "pageSize">
   showNamespace: boolean
+  onSort: (sort: ReportSort) => void
   onSelectReport: (report: ReportRef) => void
 }
 
-export function ReportsList({ query, showNamespace, onSelectReport }: ReportsListProps) {
+export function ReportsList({ query, showNamespace, onSort, onSelectReport }: ReportsListProps) {
   const {
     data,
     error,
@@ -113,8 +112,16 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
         <TableHeader className="sticky top-14 z-10 bg-card shadow-sm">
           <TableRow>
             <TableHead>{total.toLocaleString()} reports</TableHead>
-            <SeverityHeads />
-            <TableHead className={TIME_COLUMN}>Scanned</TableHead>
+            {SEVERITIES.map((severity) => (
+              <SortHead
+                key={severity}
+                column={severity}
+                sort={query.sort}
+                onSort={onSort}
+                className={severityColumn(severity)}
+              />
+            ))}
+            <SortHead column="scanned" sort={query.sort} onSort={onSort} className={TIME_COLUMN} />
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -62,7 +62,7 @@ export function NamespacePage({
 
   return (
     <>
-      <div className="flex flex-col gap-2 2xl:flex-row 2xl:items-start 2xl:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
         <TypeFilter
           types={usedTypes}
           stats={everywhere || stats.isPlaceholderData ? undefined : reported}
@@ -74,7 +74,7 @@ export function NamespacePage({
             label="Search reports"
             value={search}
             onChange={setSearch}
-            className="flex-1 sm:w-80 sm:flex-none"
+            className="flex-1 sm:w-64 sm:flex-none"
           />
           <Toggle
             variant="outline"
@@ -98,7 +98,9 @@ export function NamespacePage({
             namespaces: everywhere || clusterLevel ? undefined : namespaces,
             search: view.search,
             issuesOnly: view.issuesOnly,
+            sort: view.sort,
           }}
+          onSort={(sort) => onUpdate({ sort })}
           showNamespace={everywhere || namespaces.length > 1}
           onSelectReport={(report) => onUpdate({ report })}
         />
