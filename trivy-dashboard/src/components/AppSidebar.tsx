@@ -139,13 +139,15 @@ export function AppSidebar({
               <span className="font-semibold">Trivy UI</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <ClusterSwitcher
-              clusters={clusters}
-              selected={selectedCluster}
-              onSelect={onSelectCluster}
-            />
-          </SidebarMenuItem>
+          {clusters.length > 1 && (
+            <SidebarMenuItem>
+              <ClusterSwitcher
+                clusters={clusters}
+                selected={selectedCluster}
+                onSelect={onSelectCluster}
+              />
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarHeader>
 

@@ -176,12 +176,22 @@ func isNoisyPath(path string) bool {
 	return !strings.HasPrefix(path, "/api/") && !strings.HasPrefix(path, "/swagger/")
 }
 
+// contentSecurityPolicy keeps scripts to those of the dashboard. A custom error page is shown in a frame that inherits
+// the policy, so its images, styles and fonts may come from elsewhere.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; " +
+	"img-src 'self' data: https:; font-src 'self' data: https:; object-src 'none'; base-uri 'self'; " +
+	"form-action 'self'; frame-ancestors 'none'"
+
 func AccessLogHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		// Swagger UI starts from an inline script.
+		if !strings.HasPrefix(r.URL.Path, "/swagger/") {
+			w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+		}
 		if r.Header.Get("X-Request-ID") == "" {
 			r.Header.Set("X-Request-ID", requestID())
 		}

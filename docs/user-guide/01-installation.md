@@ -122,6 +122,8 @@ docker run -d \
 |---|---|---|
 | `PORT` | HTTP listening port | `8080` |
 | `LOG_LEVEL` | Logging level (`debug`, `info`, `warning`, `error`) | `info` |
+| `ENABLE_SWAGGER` | Serve the API browser at `/swagger/` | `false` |
+| `ENABLE_CACHE_STATS` | Serve cache figures at `/api/cache/stats` | `false` |
 | `STATIC_PATH` | Path to frontend assets directory | `trivy-dashboard/dist` |
 | `KUBECONFIG_DIR` | Directory containing kubeconfig files | `/kubeconfigs` |
 | `DATA_PATH` | Directory for cache snapshot persistence | `/tmp/trivy-ui-data` |

@@ -43,7 +43,7 @@ export interface Findings {
 export const PASSED = "passed"
 export const MANUAL = "manual"
 
-const GROUP_ORDER: string[] = [...SEVERITIES, "unknown", "none"]
+const GROUP_ORDER: string[] = [...SEVERITIES, "none"]
 const LAST_GROUPS = [MANUAL, PASSED]
 
 export function groupRank(group: string): number {

@@ -2,7 +2,7 @@ import type { SeverityTotals } from "../api/client"
 
 export type FindingSeverity = keyof SeverityTotals
 
-export const SEVERITIES: FindingSeverity[] = ["critical", "high", "medium", "low"]
+export const SEVERITIES: FindingSeverity[] = ["critical", "high", "medium", "low", "unknown"]
 
 const TEXT: Record<string, string> = {
   critical: "text-severity-critical",
@@ -24,6 +24,7 @@ const CARD: Record<FindingSeverity, string> = {
   high: "border-severity-high/20 bg-severity-high/5",
   medium: "border-severity-medium/20 bg-severity-medium/5",
   low: "border-severity-low/20 bg-severity-low/5",
+  unknown: "",
 }
 
 export const severityCard = (severity: FindingSeverity) => CARD[severity]

@@ -100,7 +100,7 @@ export function OverviewDashboard({
 
   return (
     <>
-      <SeverityCards totals={overview.severity_totals} />
+      <SeverityCards totals={overview.severity_totals} types={overview.scan_types_breakdown} />
       <TrendChart points={trends.data ?? []} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <RankedCard title="Top workloads" empty={workloads.length === 0}>
@@ -140,7 +140,7 @@ export function OverviewDashboard({
               <TableRow>
                 <TableHead>Type</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Reports</TableHead>
-                <TableHead className="whitespace-nowrap text-right">With issues</TableHead>
+                <SeverityHeads severities={RANKED} />
                 <TableHead>Clean</TableHead>
               </TableRow>
             </TableHeader>
@@ -157,9 +157,10 @@ export function OverviewDashboard({
                     <TableCell className="hidden text-right tabular-nums sm:table-cell">
                       {stats.scanned.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {stats.rated > 0 && stats.failed.toLocaleString()}
-                    </TableCell>
+                    <SeverityCells
+                      counts={stats.rated > 0 ? stats : undefined}
+                      severities={RANKED}
+                    />
                     <TableCell className="tabular-nums">
                       <CleanShare label={typeLabel(type)} stats={stats} />
                     </TableCell>

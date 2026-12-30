@@ -26,9 +26,9 @@ const FleetOverview = lazyWithReload(() =>
 
 const isClusterLevel = (namespaces?: string[]) => namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
 
-function pageTitle(cluster?: string, namespaces?: string[]): string {
+function pageTitle(cluster?: string, namespaces?: string[], onlyCluster?: string): string {
   if (!cluster) return "All clusters"
-  if (!namespaces) return cluster
+  if (!namespaces) return onlyCluster ? "Overview" : cluster
   if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
   if (isClusterLevel(namespaces)) return "Cluster level"
   return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
@@ -113,7 +113,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
       />
       <SidebarInset className="min-w-0">
-        <PageHeader title={pageTitle(cluster, selectedNamespaces)}>
+        <PageHeader title={pageTitle(cluster, selectedNamespaces, onlyCluster)}>
           {stale && (
             <Button variant="outline" size="sm" onClick={() => void stale.refetch()}>
               <TriangleAlert />

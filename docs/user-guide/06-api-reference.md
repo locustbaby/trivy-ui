@@ -43,11 +43,11 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `type` | `string` | Report CRD type (case-insensitive) | `?type=vulnerabilityreports` |
 | `cluster` | `string` | Filter reports by cluster alias | `?cluster=prod` |
 | `namespace` | `string` | Filter by one or more comma-separated namespaces | `?namespace=team-a,team-b` |
-| `search` | `string` | Search report name, cluster, namespace, or container image | `?search=nginx` |
+| `search` | `string` | Search report name, cluster, namespace, container image, scanned resource, or container | `?search=nginx` |
 | `onlyVulnerable` | `boolean` | When `true`, filters out clean reports with zero findings | `?onlyVulnerable=true` |
 | `page` | `integer` | Page number (1-indexed, default: `1`) | `?page=2` |
 | `pageSize` | `integer` | Number of items per page (default: `20`, max: `100`) | `?pageSize=50` |
-| `sort` | `string` | `severity`, `critical`, `high`, `medium`, `low` or `scanned`, highest or newest first. Default: by namespace and name | `?sort=severity` |
+| `sort` | `string` | `severity`, `critical`, `high`, `medium`, `low`, `unknown` or `scanned`, highest or newest first. Default: by namespace and name | `?sort=severity` |
 | `order` | `string` | `asc` reverses `sort` | `?sort=scanned&order=asc` |
 
 ---

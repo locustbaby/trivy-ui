@@ -27,10 +27,15 @@ export interface ReportSummary {
 export const scannedName = (resource: string, container?: string) =>
   container && container !== resource ? `${resource} / ${container}` : resource
 
-/** Reads the fields of a list entry; the operator labels name the scanned resource. */
+/**
+ * Reads the fields of a list entry. The operator names the scanned resource in a label, or in an
+ * annotation when the name is no valid label, such as "system:node".
+ */
 export function summarizeReport(report: Report): ReportSummary {
   const data = asObject(report.data)
   const labels = asObject(asObject(data.metadata).labels)
+  const annotations = asObject(asObject(data.metadata).annotations)
+  const field = (key: string) => asText(labels[key]) || asText(annotations[key])
   const body = "report" in data ? asObject(data.report) : data
   const summary = asObject(body.summary)
   const artifact = asObject(body.artifact)
@@ -38,9 +43,9 @@ export function summarizeReport(report: Report): ReportSummary {
   const repository = asText(artifact.repository)
   const tag = asText(artifact.tag)
   return {
-    kind: asText(labels["trivy-operator.resource.kind"]),
-    name: asText(labels["trivy-operator.resource.name"]) || asText(summary.title) || report.name,
-    container: asText(labels["trivy-operator.container.name"]),
+    kind: field("trivy-operator.resource.kind"),
+    name: field("trivy-operator.resource.name") || asText(summary.title) || report.name,
+    container: field("trivy-operator.container.name"),
     image: repository && tag ? `${repository}:${tag}` : repository,
     scannedAt: asText(body.updateTimestamp) || report.updated_at || "",
     counts:
@@ -50,6 +55,7 @@ export function summarizeReport(report: Report): ReportSummary {
             high: count("highCount"),
             medium: count("mediumCount"),
             low: count("lowCount"),
+            unknown: count("unknownCount"),
           }
         : undefined,
     components: count("componentsCount"),

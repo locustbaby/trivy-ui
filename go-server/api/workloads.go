@@ -5,27 +5,14 @@ import "sort"
 const maxTopWorkloads = 10
 
 func newWorkloadSummary(report Report) *WorkloadSummary {
-	data, _ := report.Data.(map[string]interface{})
-	metadata, _ := data["metadata"].(map[string]interface{})
 	return &WorkloadSummary{
 		Cluster:   report.Cluster,
 		Namespace: report.Namespace,
 		Name:      report.Name,
-		Resource:  label(metadata["labels"], "trivy-operator.resource.name"),
-		Container: label(metadata["labels"], "trivy-operator.container.name"),
+		Resource:  resourceField(report, resourceNameKey),
+		Container: resourceField(report, containerNameKey),
 		Type:      report.Type,
 	}
-}
-
-func label(labels interface{}, key string) string {
-	switch values := labels.(type) {
-	case map[string]interface{}:
-		value, _ := values[key].(string)
-		return value
-	case map[string]string:
-		return values[key]
-	}
-	return ""
 }
 
 func topWorkloads(scores map[string]*WorkloadSummary) []WorkloadSummary {

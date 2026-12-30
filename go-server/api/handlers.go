@@ -135,6 +135,8 @@ type SeverityTotals struct {
 	High     int `json:"high"`
 	Medium   int `json:"medium"`
 	Low      int `json:"low"`
+	// Findings without a severity, such as a CVE that nobody has rated yet.
+	Unknown int `json:"unknown"`
 }
 
 type TypeBreakdown struct {
@@ -879,47 +881,7 @@ func (h *Handler) getReportsFromCache(typeName, clusterFilter string, namespaceF
 }
 
 func (h *Handler) hasVulnerabilities(report Report) bool {
-	if report.Data == nil {
-		return false
-	}
-
-	data, ok := report.Data.(map[string]interface{})
-	if !ok {
-		return false
-	}
-
-	var summary map[string]interface{}
-
-	if reportObj, ok := data["report"].(map[string]interface{}); ok {
-		if s, ok := reportObj["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		if s, ok := data["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		return false
-	}
-
-	severities := []string{"criticalCount", "highCount", "mediumCount", "lowCount"}
-	for _, key := range severities {
-		if count, ok := summary[key].(float64); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int64); ok && count > 0 {
-			return true
-		}
-	}
-
-	return false
+	return hasVulnerabilitiesInReport(report)
 }
 
 func (h *Handler) GetReportsByTypeV1(w http.ResponseWriter, r *http.Request, typeName string) {
@@ -1305,23 +1267,18 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 			continue
 		}
 		overview.TotalReports++
-		critical, high, medium, low := extractSummaryCounts(report)
-		overview.SeverityTotals.Critical += critical
-		overview.SeverityTotals.High += high
-		overview.SeverityTotals.Medium += medium
-		overview.SeverityTotals.Low += low
+		counts := countSeverities(report)
+		critical, high := counts.Critical, counts.High
+		overview.SeverityTotals.add(counts)
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
 		if isRated(report) {
 			breakdown.Rated++
 		}
-		if critical > 0 || high > 0 || medium > 0 || low > 0 {
+		if counts.any() {
 			breakdown.Failed++
 		}
-		breakdown.Critical += critical
-		breakdown.High += high
-		breakdown.Medium += medium
-		breakdown.Low += low
+		breakdown.add(counts)
 		overview.ScanTypesBreakdown[report.Type] = breakdown
 		if critical == 0 && high == 0 {
 			continue

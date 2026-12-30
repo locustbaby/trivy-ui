@@ -34,6 +34,15 @@ func TestNewWorkloadSummary_NamesTheResource(t *testing.T) {
 			t.Errorf("summary = %+v", got)
 		}
 	}
+	got := newWorkloadSummary(Report{Name: "clusterrole-1", Data: map[string]interface{}{
+		"metadata": map[string]interface{}{
+			"labels":      map[string]interface{}{"trivy-operator.resource.kind": "ClusterRole"},
+			"annotations": map[string]interface{}{"trivy-operator.resource.name": "system:node"},
+		},
+	}})
+	if got.Resource != "system:node" {
+		t.Errorf("summary = %+v, want the name in the annotations", got)
+	}
 	if got := newWorkloadSummary(Report{Name: "a"}); got.Resource != "" {
 		t.Errorf("summary = %+v", got)
 	}

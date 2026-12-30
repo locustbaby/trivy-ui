@@ -603,49 +603,8 @@ func (c *Cache) GetReportCount(reportType, cluster string) (total int, withVulne
 	return
 }
 
-// hasVulnerabilitiesInReport checks if a report has any vulnerabilities
 func hasVulnerabilitiesInReport(report Report) bool {
-	if report.Data == nil {
-		return false
-	}
-
-	data, ok := report.Data.(map[string]interface{})
-	if !ok {
-		return false
-	}
-
-	var summary map[string]interface{}
-
-	if reportObj, ok := data["report"].(map[string]interface{}); ok {
-		if s, ok := reportObj["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		if s, ok := data["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		return false
-	}
-
-	severities := []string{"criticalCount", "highCount", "mediumCount", "lowCount"}
-	for _, key := range severities {
-		if count, ok := summary[key].(float64); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int); ok && count > 0 {
-			return true
-		}
-		if count, ok := summary[key].(int64); ok && count > 0 {
-			return true
-		}
-	}
-
-	return false
+	return countSeverities(report).any()
 }
 
 func (c *Cache) GetStats() map[string]interface{} {
@@ -1992,60 +1951,6 @@ func GetReportDetailWithTTL(cluster, namespace, reportType, name string) (Report
 	return Report{}, false, 0
 }
 
-func extractSummaryCounts(report Report) (int, int, int, int) {
-	if report.Data == nil {
-		return 0, 0, 0, 0
-	}
-
-	data, ok := report.Data.(map[string]interface{})
-	if !ok {
-		return 0, 0, 0, 0
-	}
-
-	var summary map[string]interface{}
-
-	if reportObj, ok := data["report"].(map[string]interface{}); ok {
-		if s, ok := reportObj["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		if s, ok := data["summary"].(map[string]interface{}); ok {
-			summary = s
-		}
-	}
-
-	if summary == nil {
-		return 0, 0, 0, 0
-	}
-
-	getInt := func(key string) int {
-		if count, ok := summary[key].(float64); ok {
-			return int(count)
-		}
-		if count, ok := summary[key].(int); ok {
-			return count
-		}
-		if count, ok := summary[key].(int64); ok {
-			return int(count)
-		}
-		return 0
-	}
-
-	return getInt("criticalCount"), getInt("highCount"), getInt("mediumCount"), getInt("lowCount")
-}
-
-func isRated(report Report) bool {
-	data, _ := report.Data.(map[string]interface{})
-	if nested, ok := data["report"].(map[string]interface{}); ok {
-		data = nested
-	}
-	summary, _ := data["summary"].(map[string]interface{})
-	_, ok := summary["criticalCount"]
-	return ok
-}
-
 func (c *Cache) GetOverviewData(clusterFilter string) *ClusterOverview {
 	overview := &ClusterOverview{
 		SeverityTotals:         SeverityTotals{},
@@ -2066,19 +1971,16 @@ func (c *Cache) GetOverviewData(clusterFilter string) *ClusterOverview {
 
 		overview.TotalReports++
 
-		cCount, hCount, mCount, lCount := extractSummaryCounts(report)
-
-		overview.SeverityTotals.Critical += cCount
-		overview.SeverityTotals.High += hCount
-		overview.SeverityTotals.Medium += mCount
-		overview.SeverityTotals.Low += lCount
+		counts := countSeverities(report)
+		cCount, hCount := counts.Critical, counts.High
+		overview.SeverityTotals.add(counts)
 
 		tb := overview.ScanTypesBreakdown[report.Type]
 		tb.Scanned++
-		if cCount > 0 || hCount > 0 || mCount > 0 || lCount > 0 {
+		if counts.any() {
 			tb.Failed++
 		}
-		tb.Critical += cCount
+		tb.add(counts)
 		overview.ScanTypesBreakdown[report.Type] = tb
 
 		if cCount > 0 || hCount > 0 {
@@ -2194,7 +2096,8 @@ func (c *Cache) recordTrend() {
 			counts = &TrendRecord{}
 			scoped[report.Cluster+"\x00"+scopeName] = counts
 		}
-		critical, high, medium, _ := extractSummaryCounts(report)
+		severities := countSeverities(report)
+		critical, high, medium := severities.Critical, severities.High, severities.Medium
 		if critical+high+medium == 0 {
 			continue
 		}

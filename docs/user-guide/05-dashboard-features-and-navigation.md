@@ -5,7 +5,7 @@ page. Every view has its own URL, so any page can be bookmarked or shared.
 
 ## Sidebar
 
-- The menu at the top switches between clusters and shows the state of their data.
+- The menu at the top switches between clusters and shows the state of their data. It is hidden when there is only one.
 - **Overview** shows the totals of the cluster.
 - **All namespaces** shows the reports of every namespace together.
 - **Cluster level** holds the reports that belong to no namespace: nodes, cluster roles and compliance.
@@ -19,10 +19,10 @@ the top right sets a light or dark theme, or that of the system, and its colour.
 
 ![Cluster Overview](../images/user-guide/cluster-overview.png)
 
-- Findings by severity, and their 30-day trend. The trend appears after two hourly records.
+- Findings of all report types by severity, how many of them are vulnerabilities, and their 30-day trend. The trend appears after two hourly records.
 - **Top workloads** and **Top namespaces**: where to start. Select a row to open it.
-- **Report types**: how many reports of each type have no findings. Types without severities, such as an SBOM, only show
-  how many reports there are.
+- **Report types**: the critical and high findings of each type, and how many of its reports are clean. Types without
+  severities, such as an SBOM, only show how many reports there are.
 
 ## Reports
 
