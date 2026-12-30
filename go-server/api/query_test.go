@@ -406,3 +406,52 @@ func TestGetTrendsForScope_HidesCountsOfUnreadableTypes(t *testing.T) {
 		t.Fatalf("trend = %+v, want only the readable vulnerability counts", got)
 	}
 }
+
+func TestListReports_SortBySeverity(t *testing.T) {
+	report := func(name string, critical, high int) Report {
+		return Report{Type: "vulns", Cluster: "prod", Namespace: "team-a", Name: name, Data: map[string]interface{}{
+			"summary": map[string]interface{}{"criticalCount": critical, "highCount": high},
+		}}
+	}
+	cache := &stubCacheService{reports: map[string][]Report{"vulns": {report("a", 0, 9), report("b", 2, 0), report("c", 0, 0), report("d", 2, 5)}}}
+	result := NewQueryService(cache).ListReports(ReportQuery{Type: "vulns", SortBySeverity: true})
+	var names []string
+	for _, item := range result.Items {
+		names = append(names, item.Name)
+	}
+	if got := strings.Join(names, ""); got != "dbac" {
+		t.Fatalf("order = %s, want dbac", got)
+	}
+}
+
+type reportItemsCache struct {
+	stubCacheService
+	items map[string]interface{}
+}
+
+func (c *reportItemsCache) Items() map[string]interface{} { return c.items }
+
+func TestNamespacesWithReports(t *testing.T) {
+	cache := &reportItemsCache{items: map[string]interface{}{
+		reportKey("prod", "team-b", "vulns", "a"):  Report{},
+		reportKey("prod", "team-a", "vulns", "a"):  Report{},
+		reportKey("prod", "team-a", "vulns", "b"):  Report{},
+		reportKey("prod", "", "clustervulns", "a"): Report{},
+		reportKey("dev", "team-c", "vulns", "a"):   Report{},
+	}}
+	h := NewHandler(nil, cache, nil, NewQueryService(cache), nil, nil, nil)
+	all := auth.NewScopeSnapshot([]auth.ScopeRule{{Cluster: "*", Namespaces: []string{"*"}}})
+	limited := auth.NewScopeSnapshot([]auth.ScopeRule{{Cluster: "prod", Namespaces: []string{"team-b"}}})
+	for _, tc := range []struct {
+		user auth.ScopeSnapshot
+		want string
+	}{{all, "team-a team-b"}, {limited, "team-b"}} {
+		var names []string
+		for _, namespace := range h.namespacesWithReports("prod", auth.NewAccessSnapshot(tc.user, all)) {
+			names = append(names, namespace.Name)
+		}
+		if got := strings.Join(names, " "); got != tc.want {
+			t.Fatalf("namespaces = %q, want %q", got, tc.want)
+		}
+	}
+}

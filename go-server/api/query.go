@@ -21,6 +21,7 @@ type ReportQuery struct {
 	Namespaces     []string
 	Search         string
 	OnlyVulnerable bool
+	SortBySeverity bool
 	Page           int
 	PageSize       int
 	Access         auth.AccessSnapshot
@@ -314,9 +315,13 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 		}
 	}
 
-	sort.Slice(filteredReports, func(i, j int) bool {
-		return filteredReports[i].SortKey < filteredReports[j].SortKey
-	})
+	if q.SortBySeverity {
+		sortBySeverity(filteredReports)
+	} else {
+		sort.Slice(filteredReports, func(i, j int) bool {
+			return filteredReports[i].SortKey < filteredReports[j].SortKey
+		})
+	}
 	refs := make([]ReportRef, len(filteredReports))
 	for i, report := range filteredReports {
 		refs[i] = report.Ref
@@ -329,6 +334,29 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 	}
 }
 
+func sortBySeverity(reports []Report) {
+	type ranked struct {
+		report Report
+		counts [4]int
+	}
+	ranking := make([]ranked, len(reports))
+	for i, report := range reports {
+		critical, high, medium, low := extractSummaryCounts(report)
+		ranking[i] = ranked{report: report, counts: [4]int{critical, high, medium, low}}
+	}
+	sort.Slice(ranking, func(i, j int) bool {
+		for level, count := range ranking[i].counts {
+			if other := ranking[j].counts[level]; count != other {
+				return count > other
+			}
+		}
+		return ranking[i].report.SortKey < ranking[j].report.SortKey
+	})
+	for i := range ranking {
+		reports[i] = ranking[i].report
+	}
+}
+
 func refIndexCacheKey(q ReportQuery, generation uint64) string {
 	payload := struct {
 		Type           string   `json:"type"`
@@ -336,6 +364,7 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces     []string `json:"namespaces"`
 		Search         string   `json:"search"`
 		OnlyVulnerable bool     `json:"onlyVulnerable"`
+		SortBySeverity bool     `json:"sortBySeverity"`
 		Access         string   `json:"access"`
 		Generation     uint64   `json:"generation"`
 	}{
@@ -344,6 +373,7 @@ func refIndexCacheKey(q ReportQuery, generation uint64) string {
 		Namespaces:     normalizeQueryValues(q.Namespaces),
 		Search:         strings.ToLower(q.Search),
 		OnlyVulnerable: q.OnlyVulnerable,
+		SortBySeverity: q.SortBySeverity,
 		Access:         q.Access.Fingerprint,
 		Generation:     generation,
 	}

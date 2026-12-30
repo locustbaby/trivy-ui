@@ -49,11 +49,11 @@ const (
 )
 
 type permission struct {
-	Subject    string
-	Cluster    string
-	Namespace  string
-	ReportType string
-	Effect     string
+	Subject    string `json:"-"`
+	Cluster    string `json:"cluster"`
+	Namespace  string `json:"namespace"`
+	ReportType string `json:"reportType"`
+	Effect     string `json:"effect"`
 }
 
 type roleGrant struct {
@@ -313,7 +313,7 @@ func newScope(permissions []permission, fingerprint string) (ScopeSnapshot, erro
 	if err != nil {
 		return ScopeSnapshot{}, fmt.Errorf("build access scope: %w", err)
 	}
-	scope := ScopeSnapshot{Fingerprint: fingerprint, enforcer: enforcer}
+	scope := ScopeSnapshot{Fingerprint: fingerprint, Permissions: permissions, enforcer: enforcer}
 	namespaces := map[string]struct{}{}
 	reportTypes := map[string]struct{}{}
 	allNamespaced, allClusterScoped, denies := false, false, false

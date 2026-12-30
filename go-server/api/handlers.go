@@ -671,6 +671,27 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) namespacesWithReports(cluster string, scope auth.AccessSnapshot) []Namespace {
+	items := h.cache.Items()
+	if provider, ok := h.cache.(prefixItemProvider); ok {
+		items = provider.ItemsByPrefix("report:" + cluster + ":")
+	}
+	seen := make(map[string]bool)
+	namespaces := []Namespace{}
+	for key := range items {
+		reportCluster, name, _, _, ok := parseReportCacheKey(key)
+		if !ok || reportCluster != cluster || name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		if scope.CanReadNamespace(cluster, name) {
+			namespaces = append(namespaces, Namespace{Cluster: cluster, Name: name})
+		}
+	}
+	sort.Slice(namespaces, func(i, j int) bool { return namespaces[i].Name < namespaces[j].Name })
+	return namespaces
+}
+
 func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request, cluster string) {
 	markDeprecated(w, r, "/api/v1/clusters/"+cluster+"/namespaces")
 	scope := requestAuth(r).Access
@@ -750,11 +771,11 @@ func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request,
 				"error":   err.Error(),
 			})
 		}
-		// Return empty list instead of error, so UI can still function
+		// Reading reports does not require permission to list namespaces.
 		writeJSON(w, http.StatusOK, Response{
 			Code:    CodeSuccess,
-			Message: "Success (k8s error, returning empty)",
-			Data:    []Namespace{},
+			Message: "Success (from reports)",
+			Data:    h.namespacesWithReports(cluster, scope),
 		})
 		return
 	}
@@ -1383,6 +1404,7 @@ func (h *Handler) GetReportsV1(w http.ResponseWriter, r *http.Request) {
 		Namespaces:     namespaceFilters,
 		Search:         search,
 		OnlyVulnerable: onlyVulnerable,
+		SortBySeverity: r.URL.Query().Get("sort") == "severity",
 		Page:           page,
 		PageSize:       pageSize,
 		Access:         requestAuth(r).Access,

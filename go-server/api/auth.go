@@ -192,5 +192,6 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		"methods":       methods,
 		"username":      requestAuth.Principal.Username,
 		"groups":        requestAuth.Principal.Groups,
+		"permissions":   requestAuth.Access.User.Permissions,
 	}})
 }
