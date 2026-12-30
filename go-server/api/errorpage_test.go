@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,7 +34,10 @@ func TestCustomErrorPageServesAndHotReloads(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Fatalf("content-type = %q", got)
 	}
-	if rec.Body.String() != "<h1>v1</h1>" {
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasPrefix(csp, "sandbox;") {
+		t.Fatalf("custom HTML response must be sandboxed, CSP = %q", csp)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `sandbox referrerpolicy="no-referrer" srcdoc="&lt;h1&gt;v1&lt;/h1&gt;"`) || strings.Contains(body, "<h1>") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 
@@ -44,8 +48,27 @@ func TestCustomErrorPageServesAndHotReloads(t *testing.T) {
 	os.Chtimes(path, time.Now().Add(time.Second), time.Now().Add(time.Second))
 	rec = httptest.NewRecorder()
 	page.handler(rec, httptest.NewRequest(http.MethodGet, "/error-page.html", nil))
-	if rec.Body.String() != "<h1>v2 contact ops</h1>" {
+	if !strings.Contains(rec.Body.String(), `srcdoc="&lt;h1&gt;v2 contact ops&lt;/h1&gt;"`) {
 		t.Fatalf("hot reload failed, body = %q", rec.Body.String())
+	}
+}
+
+func TestCustomErrorPageNegotiatesJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "error.html")
+	const markup = `<h1 title="Ops">Contact support &amp; status</h1>`
+	if err := os.WriteFile(path, []byte(markup), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/error-page.html", nil)
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+	newCustomErrorPage(path).handler(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json; charset=utf-8" || rec.Header().Get("Vary") != "Accept" {
+		t.Fatalf("unexpected response: %d, headers %v", rec.Code, rec.Header())
+	}
+	var body struct{ HTML string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.HTML != markup {
+		t.Fatalf("unexpected JSON custom page: %q, %v", rec.Body.String(), err)
 	}
 }
 
@@ -148,5 +171,19 @@ func TestLoadErrorPageConfigFromEnv(t *testing.T) {
 		if err := LoadErrorPageConfigFromEnv(); err == nil {
 			t.Errorf("expected error for %s", raw)
 		}
+	}
+}
+
+func TestDisabledCustomErrorPageDoesNotServeSpaIndex(t *testing.T) {
+	t.Setenv("ERROR_PAGE_FILE", "")
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("dashboard"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	router := NewRouter(nil, dir, nil, nil, nil, nil, nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/error-page.html", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
