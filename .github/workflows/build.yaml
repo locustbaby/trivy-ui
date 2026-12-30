@@ -73,7 +73,7 @@ jobs:
           echo "🔥 **Total Statement Coverage:** \`$TOTAL_COV\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: go-coverage-report
           path: go-server/coverage.out
@@ -363,7 +363,7 @@ jobs:
 
       - name: Upload scan reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-scan-${{ matrix.platform }}
           path: trivy-${{ matrix.platform }}-result.json
