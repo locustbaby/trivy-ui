@@ -30,7 +30,7 @@ belong in `auth.yaml` scopes.
 | Chapter | Focus |
 |---|---|
 | 📖 [**01. Installation & Configuration**](01-installation.md) | Helm chart deployment, standalone Docker, ingress setup, and resource requirements |
-| 🔐 [**02. Authentication & Access Control**](02-authentication-and-access-control.md) | Password hashing, `auth.yaml` scopes, Web UI login experience, and API access |
+| 🔐 [**02. Authentication & Access Control**](02-authentication-and-access-control.md) | Sign-in modes, groups, and who may see which clusters, namespaces and report types |
 | 🌐 [**03. Multi-Cluster Collection**](03-multi-cluster-collection.md) | Multi-cluster kubeconfig secrets, the overview of all clusters, and cluster switching |
 | 🛠️ [**04. Operations & Troubleshooting**](04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, network connectivity, proxy routing, and access logs |
 | 📊 [**05. Dashboard Features & Navigation**](05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |

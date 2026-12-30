@@ -102,19 +102,19 @@ the Dashboard authentication file instead.
 You can also run Trivy UI as a standalone Docker container outside Kubernetes:
 
 ```bash
-docker pull locustbaby/trivy-ui:v0.0.5
+docker pull locustbaby/trivy-ui:v0.0.6
 
 docker run -d \
   --name trivy-ui \
   -v /path/to/kubeconfigs:/kubeconfigs \
   -e KUBECONFIG_DIR=/kubeconfigs \
   -p 8080:8080 \
-  locustbaby/trivy-ui:v0.0.5
+  locustbaby/trivy-ui:v0.0.6
 ```
 
 - Mount the directory containing your kubeconfig file(s) to `/kubeconfigs`.
 - Open `http://localhost:8080` in your browser.
-- To enable authentication with Docker, see [Authentication and access control](02-authentication-and-access-control.md#4-run-with-docker-standalone).
+- To enable authentication with Docker, see [Authentication and access control](02-authentication-and-access-control.md#run-with-docker).
 
 ## Environment variable reference
 
@@ -164,7 +164,7 @@ docker run -d \
   -v /path/to/error-page.html:/app/error-page.html:ro \
   -e ERROR_PAGE_FILE=/app/error-page.html \
   -p 8080:8080 \
-  locustbaby/trivy-ui:v0.0.5
+  locustbaby/trivy-ui:v0.0.6
 ```
 
 
