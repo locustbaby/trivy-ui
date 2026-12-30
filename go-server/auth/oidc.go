@@ -184,7 +184,7 @@ func (c *OIDCClient) Complete(w http.ResponseWriter, r *http.Request) (Principal
 // addUserInfo covers providers that leave claims out of the ID token.
 func (c *OIDCClient) addUserInfo(ctx context.Context, provider *oidc.Provider, token *oauth2.Token, subject string, claims map[string]any) error {
 	_, hasUsername := claims[c.config.UsernameClaim]
-	_, hasGroups := claims[c.config.GroupsClaim]
+	_, hasGroups := findClaim(claims, c.config.GroupsClaim)
 	if (hasUsername && hasGroups) || provider.UserInfoEndpoint() == "" {
 		return nil
 	}
@@ -207,6 +207,23 @@ func (c *OIDCClient) addUserInfo(ctx context.Context, provider *oidc.Provider, t
 	return nil
 }
 
+// findClaim also accepts a path such as realm_access.roles. The whole name is
+// tried first, because names like https://example.com/groups contain dots.
+func findClaim(claims map[string]any, name string) (any, bool) {
+	if value, ok := claims[name]; ok {
+		return value, true
+	}
+	parent, rest, nested := strings.Cut(name, ".")
+	if !nested {
+		return nil, false
+	}
+	object, ok := claims[parent].(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	return findClaim(object, rest)
+}
+
 func (c OIDCConfig) principal(subject string, claims map[string]any) (Principal, error) {
 	username, _ := claims[c.UsernameClaim].(string)
 	username = strings.TrimSpace(username)
@@ -220,7 +237,8 @@ func (c OIDCConfig) principal(subject string, claims map[string]any) (Principal,
 		username = strings.ToLower(username)
 	}
 	var groups []string
-	switch value := claims[c.GroupsClaim].(type) {
+	claim, _ := findClaim(claims, c.GroupsClaim)
+	switch value := claim.(type) {
 	case string:
 		groups = []string{value}
 	case []any:

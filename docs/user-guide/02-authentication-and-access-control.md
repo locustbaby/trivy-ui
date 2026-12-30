@@ -131,7 +131,14 @@ discovery, using the authorization code flow with PKCE.
 - The user name is the `email` claim, compared in lowercase. An address that the
   provider marks as unverified is refused. Use `usernameClaim` for another claim.
 - Groups come from the `groups` claim. Many providers send it only after it is
-  configured for the application, or need an extra entry in `scopes`.
+  configured for the application, or need an extra entry in `scopes`. Use
+  `groupsClaim` for another claim; a dot reads a nested one:
+
+  | Provider | `groupsClaim` | Extra scope |
+  |---|---|---|
+  | Keycloak realm roles | `realm_access.roles` | |
+  | Clerk user metadata | `public_metadata.roles` | `public_metadata` |
+
 - Claims that are missing from the ID token are read from the user info endpoint.
 - A user whom the policy grants nothing cannot sign in.
 - Groups are read at sign-in. A change at the provider takes effect when the
@@ -184,7 +191,7 @@ may read only some types of a namespace.
 | `AUTH_OIDC_REDIRECT_URL` | *(empty)* | Absolute URL that ends with `/api/v1/auth/oidc/callback` |
 | `AUTH_OIDC_SCOPES` | `openid email profile` | Requested scopes, separated by spaces |
 | `AUTH_OIDC_USERNAME_CLAIM` | `email` | Claim that holds the user name |
-| `AUTH_OIDC_GROUPS_CLAIM` | `groups` | Claim that holds the groups |
+| `AUTH_OIDC_GROUPS_CLAIM` | `groups` | Claim that holds the groups; `a.b` reads a nested claim |
 | `AUTH_SESSION_SECRET` | *(empty)* | 32+ byte secret used to sign session cookies |
 | `AUTH_SESSION_DURATION` | `12h` | Session validity duration (e.g. `12h`, `24h`, `7d`) |
 | `AUTH_COOKIE_SECURE` | `true` | When `true`, session cookies require HTTPS. Set `false` for plain HTTP/localhost |
