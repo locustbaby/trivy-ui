@@ -102,10 +102,10 @@ users:
 ```
 
 ### 📖 How to Configure Authentication:
-- 🔐 [**Password Hashing & `auth.yaml` Syntax Guide**](docs/user-guide/02-authentication-and-access-control.md#1-generate-password-hash) — How to generate bcrypt hashes and structure user/group scopes.
-- 🐳 [**Docker Standalone Setup (`-e AUTH_MODE=local`)**](docs/user-guide/02-authentication-and-access-control.md#4-run-with-docker-standalone) — Mount `auth.yaml` and pass session keys via Docker flags.
-- ☸️ [**Kubernetes / Helm Setup (`--set auth.mode=local`)**](docs/user-guide/02-authentication-and-access-control.md#3-deploy-to-kubernetes-with-helm) — Deploy using Kubernetes Secrets and Helm values.
-
+- 🔐 [**Sign-in modes and access rules**](docs/user-guide/02-authentication-and-access-control.md) — How sign-in, groups and permissions fit together.
+- 🧩 [**Access policy examples**](docs/user-guide/02-authentication-and-access-control.md#examples) — Limit teams to their namespaces, or report types to a role.
+- ☸️ [**Single sign-on (OIDC)**](docs/user-guide/02-authentication-and-access-control.md#sign-in-with-oidc) — Connect an identity provider and map its groups.
+- 👤 [**Local users**](docs/user-guide/02-authentication-and-access-control.md#sign-in-with-local-users) — `auth.yaml` with Helm or Docker.
 
 ---
 
@@ -116,7 +116,7 @@ Full operational, configuration, and developer guides are available in the [User
 | Guide | Focus |
 |---|---|
 | 📖 [**01. Installation & Configuration**](docs/user-guide/01-installation.md) | Helm deployment, standalone Docker, ingress, cache tuning, and environment variables |
-| 🔐 [**02. Authentication & Access Control**](docs/user-guide/02-authentication-and-access-control.md) | Password hashing, `auth.yaml` scopes, Web UI login experience, and API access |
+| 🔐 [**02. Authentication & Access Control**](docs/user-guide/02-authentication-and-access-control.md) | Sign-in modes, groups, and who may see which clusters, namespaces and report types |
 | 🌐 [**03. Multi-Cluster Collection**](docs/user-guide/03-multi-cluster-collection.md) | Multi-cluster kubeconfig secrets, Fleet Hub cross-cluster overview, and cluster switching |
 | 🛠️ [**04. Operations & Troubleshooting**](docs/user-guide/04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, cluster permissions, and production health checks |
 | 📊 [**05. Dashboard Features & Navigation**](docs/user-guide/05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |

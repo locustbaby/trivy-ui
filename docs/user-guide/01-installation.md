@@ -114,7 +114,7 @@ docker run -d \
 
 - Mount the directory containing your kubeconfig file(s) to `/kubeconfigs`.
 - Open `http://localhost:8080` in your browser.
-- To enable authentication with Docker, see [Authentication and access control](02-authentication-and-access-control.md#4-run-with-docker-standalone).
+- To enable authentication with Docker, see [Authentication and access control](02-authentication-and-access-control.md#run-with-docker).
 
 ## Environment variable reference
 
