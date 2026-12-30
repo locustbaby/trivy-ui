@@ -44,3 +44,9 @@ export function parseSafeUrl(url: string): URL | null {
     return null
   }
 }
+
+/** Narrow screens keep the two severities that decide what to open first. */
+export const severityColumn = (severity: FindingSeverity) =>
+  severity === "critical" || severity === "high"
+    ? "w-24 text-center"
+    : "hidden w-24 text-center md:table-cell"

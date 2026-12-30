@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { ThemeToggle } from "./ThemeToggle"
+import { ThemeMenu } from "./ThemeMenu"
 import { Separator } from "./ui/separator"
 import { SidebarTrigger } from "./ui/sidebar"
 
@@ -12,7 +12,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
         {title}
       </h1>
       {children}
-      <ThemeToggle />
+      <ThemeMenu />
     </header>
   )
 }

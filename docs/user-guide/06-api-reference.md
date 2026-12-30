@@ -47,7 +47,8 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `onlyVulnerable` | `boolean` | When `true`, filters out clean reports with zero findings | `?onlyVulnerable=true` |
 | `page` | `integer` | Page number (1-indexed, default: `1`) | `?page=2` |
 | `pageSize` | `integer` | Number of items per page (default: `20`, max: `100`) | `?pageSize=50` |
-| `sort` | `string` | `severity` puts the most severe reports first. Default: by namespace and name | `?sort=severity` |
+| `sort` | `string` | `severity`, `critical`, `high`, `medium`, `low` or `scanned`, highest or newest first. Default: by namespace and name | `?sort=severity` |
+| `order` | `string` | `asc` reverses `sort` | `?sort=scanned&order=asc` |
 
 ---
 

@@ -414,13 +414,50 @@ func TestListReports_SortBySeverity(t *testing.T) {
 		}}
 	}
 	cache := &stubCacheService{reports: map[string][]Report{"vulns": {report("a", 0, 9), report("b", 2, 0), report("c", 0, 0), report("d", 2, 5)}}}
-	result := NewQueryService(cache).ListReports(ReportQuery{Type: "vulns", SortBySeverity: true})
+	result := NewQueryService(cache).ListReports(ReportQuery{Type: "vulns", Sort: "severity"})
 	var names []string
 	for _, item := range result.Items {
 		names = append(names, item.Name)
 	}
 	if got := strings.Join(names, ""); got != "dbac" {
 		t.Fatalf("order = %s, want dbac", got)
+	}
+}
+
+func TestListReports_SortByColumn(t *testing.T) {
+	report := func(name string, critical, high int, scanned string) Report {
+		return Report{Type: "vulns", Cluster: "prod", Namespace: "team-a", Name: name, Data: map[string]interface{}{
+			"report": map[string]interface{}{
+				"updateTimestamp": scanned,
+				"summary":         map[string]interface{}{"criticalCount": critical, "highCount": high},
+			},
+		}}
+	}
+	cache := &stubCacheService{reports: map[string][]Report{"vulns": {
+		report("a", 0, 9, "2026-01-02T00:00:00Z"),
+		report("b", 2, 0, "2026-01-03T00:00:00Z"),
+		report("c", 1, 9, "2026-01-01T00:00:00Z"),
+	}}}
+	for _, tc := range []struct {
+		sort      string
+		ascending bool
+		want      string
+	}{
+		{"high", false, "cab"},
+		{"high", true, "bca"},
+		{"critical", true, "acb"},
+		{"scanned", false, "bac"},
+		{"scanned", true, "cab"},
+		{"other", false, "abc"},
+	} {
+		result := NewQueryService(cache).ListReports(ReportQuery{Type: "vulns", Sort: tc.sort, Ascending: tc.ascending})
+		var names string
+		for _, item := range result.Items {
+			names += item.Name
+		}
+		if names != tc.want {
+			t.Errorf("sort %s, ascending %v: %s, want %s", tc.sort, tc.ascending, names, tc.want)
+		}
 	}
 }
 
@@ -467,7 +504,7 @@ func TestListReports_SeveralTypesTogether(t *testing.T) {
 		"configs": {report("configs", "c", 3)},
 		"secrets": {report("secrets", "d", 9)},
 	}}
-	result := NewQueryService(cache).ListReports(ReportQuery{Type: "configs, vulns,vulns", SortBySeverity: true})
+	result := NewQueryService(cache).ListReports(ReportQuery{Type: "configs, vulns,vulns", Sort: "severity"})
 	var names string
 	for _, item := range result.Items {
 		names += item.Name

@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ApiError, type Report } from "../api/client"
 import { readFindings } from "../lib/findings"
 import { queries } from "../lib/queries"
+import { scannedName, summarizeReport } from "../lib/reportSummary"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { FindingsList } from "./reports/FindingsList"
 import { ReportFacts, type Fact } from "./reports/ReportFacts"
@@ -90,6 +91,7 @@ export function ReportDetails({
   }, [refreshError])
 
   const data = report?.data
+  const summary = report && summarizeReport(report)
   const findings = useMemo(() => readFindings(asObject(data)), [data])
 
   return (
@@ -111,7 +113,7 @@ export function ReportDetails({
           <TypeIcon type={typeName} />
           <div className="min-w-0">
             <DialogTitle className="truncate text-base leading-normal" title={reportName}>
-              {reportName}
+              {summary ? scannedName(summary.name, summary.container) : reportName}
             </DialogTitle>
             <DialogDescription className="truncate text-xs">
               {reportTypeStyle(typeName).title}

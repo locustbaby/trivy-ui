@@ -149,6 +149,9 @@ type WorkloadSummary struct {
 	Cluster   string `json:"cluster"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// The scanned resource and its container, absent where the operator does not name them.
+	Resource  string `json:"resource,omitempty"`
+	Container string `json:"container,omitempty"`
 	Type      string `json:"type"`
 	Critical  int    `json:"critical"`
 	High      int    `json:"high"`
@@ -1325,7 +1328,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		}
 		workloadKey := fmt.Sprintf("%s:%s:%s:%s", report.Cluster, report.Namespace, report.Type, report.Name)
 		if workloadScores[workloadKey] == nil {
-			workloadScores[workloadKey] = &WorkloadSummary{Cluster: report.Cluster, Namespace: report.Namespace, Name: report.Name, Type: report.Type}
+			workloadScores[workloadKey] = newWorkloadSummary(report)
 		}
 		workloadScores[workloadKey].Critical += critical
 		workloadScores[workloadKey].High += high
@@ -1341,18 +1344,7 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		clusterScores[report.Cluster].Critical += critical
 		clusterScores[report.Cluster].High += high
 	}
-	for _, workload := range workloadScores {
-		overview.TopVulnerableWorkloads = append(overview.TopVulnerableWorkloads, *workload)
-	}
-	sort.Slice(overview.TopVulnerableWorkloads, func(i, j int) bool {
-		if overview.TopVulnerableWorkloads[i].Critical != overview.TopVulnerableWorkloads[j].Critical {
-			return overview.TopVulnerableWorkloads[i].Critical > overview.TopVulnerableWorkloads[j].Critical
-		}
-		return overview.TopVulnerableWorkloads[i].High > overview.TopVulnerableWorkloads[j].High
-	})
-	if len(overview.TopVulnerableWorkloads) > 5 {
-		overview.TopVulnerableWorkloads = overview.TopVulnerableWorkloads[:5]
-	}
+	overview.TopVulnerableWorkloads = topWorkloads(workloadScores)
 	if filter.cluster == "" {
 		for _, cluster := range clusterScores {
 			overview.VulnerableClusters = append(overview.VulnerableClusters, *cluster)
@@ -1463,7 +1455,8 @@ func (h *Handler) GetReportsV1(w http.ResponseWriter, r *http.Request) {
 		Namespaces:     namespaceFilters,
 		Search:         search,
 		OnlyVulnerable: onlyVulnerable,
-		SortBySeverity: r.URL.Query().Get("sort") == "severity",
+		Sort:           r.URL.Query().Get("sort"),
+		Ascending:      r.URL.Query().Get("order") == "asc",
 		Page:           page,
 		PageSize:       pageSize,
 		Access:         requestAuth(r).Access,
