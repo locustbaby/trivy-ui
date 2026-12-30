@@ -37,7 +37,7 @@ type mcpReport struct {
 	Type         string         `json:"type"`
 	Name         string         `json:"name" jsonschema:"name of the report, for get_report"`
 	ResourceKind string         `json:"resource_kind,omitempty"`
-	ResourceName string         `json:"resource_name,omitempty" jsonschema:"the scanned resource; for a Deployment this is its current ReplicaSet"`
+	ResourceName string         `json:"resource_name,omitempty" jsonschema:"the scanned resource, as named in the report"`
 	Container    string         `json:"container,omitempty"`
 	Image        string         `json:"image,omitempty"`
 	ScannedAt    string         `json:"scanned_at,omitempty"`

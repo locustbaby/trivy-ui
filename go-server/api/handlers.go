@@ -152,7 +152,6 @@ type WorkloadSummary struct {
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
 	// The scanned resource and its container, absent where the operator does not name them.
-	Kind      string `json:"kind,omitempty"`
 	Resource  string `json:"resource,omitempty"`
 	Container string `json:"container,omitempty"`
 	Type      string `json:"type"`
