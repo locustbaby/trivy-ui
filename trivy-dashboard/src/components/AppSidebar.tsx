@@ -6,7 +6,7 @@ import {
   type Cluster,
   type NamespaceSummary,
 } from "../api/client"
-import { severityText } from "../lib/severity"
+import { severityBadge } from "../lib/severity"
 import { ALL_NAMESPACES } from "../lib/useView"
 import { cn } from "../lib/utils"
 import { ClusterSwitcher } from "./ClusterSwitcher"
@@ -55,15 +55,26 @@ function NavItem({ label, icon: Icon, selected, risk, onClick }: NavItemProps) {
         isActive={selected}
         aria-current={selected ? "page" : undefined}
         tooltip={label}
-        title={label}
+        // Names of namespaces can be cut off.
+        title={Icon ? undefined : label}
         onClick={onClick}
-        className={cn(worst && "pr-14")}
+        className={cn(
+          "data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:shadow-sm",
+          worst && "pr-14",
+        )}
       >
         {Icon && <Icon />}
         <span>{label}</span>
       </SidebarMenuButton>
       {worst && (
-        <SidebarMenuBadge className={cn("right-2", severityText(worst))}>
+        <SidebarMenuBadge
+          className={cn(
+            "right-1.5 px-1.5",
+            selected
+              ? "text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground"
+              : severityBadge(worst),
+          )}
+        >
           {risk[worst].toLocaleString()}
           <span className="sr-only"> {worst}</span>
         </SidebarMenuBadge>

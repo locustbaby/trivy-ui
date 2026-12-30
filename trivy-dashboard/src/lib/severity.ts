@@ -19,6 +19,15 @@ const BADGE: Record<string, string> = {
   passed: "border-transparent bg-severity-none/10 text-severity-none",
 }
 
+const CARD: Record<FindingSeverity, string> = {
+  critical: "border-severity-critical/20 bg-severity-critical/5",
+  high: "border-severity-high/20 bg-severity-high/5",
+  medium: "border-severity-medium/20 bg-severity-medium/5",
+  low: "border-severity-low/20 bg-severity-low/5",
+}
+
+export const severityCard = (severity: FindingSeverity) => CARD[severity]
+
 export const severityText = (severity: string) => TEXT[severity] ?? "text-muted-foreground"
 
 /** Classes for an outline badge. */

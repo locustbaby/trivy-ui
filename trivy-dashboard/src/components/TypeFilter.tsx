@@ -2,7 +2,6 @@ import type { ReportType, TypeBreakdown } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { FilterGroup } from "./FilterGroup"
 import { SeverityCounts } from "./Severity"
-import { TypeIcon } from "./TypeIcon"
 
 interface TypeFilterProps {
   types: ReportType[]
@@ -17,16 +16,19 @@ export function TypeFilter({ types, stats, selected, onChange }: TypeFilterProps
   return (
     <FilterGroup
       label="Report types"
-      options={types.map(({ name }) => ({
-        value: name,
-        content: (
-          <>
-            <TypeIcon type={name} />
-            {reportTypeStyle(name).title}
-            {stats?.[name] && <SeverityCounts counts={stats[name]} />}
-          </>
-        ),
-      }))}
+      options={types.map(({ name }) => {
+        const { icon: Icon, title } = reportTypeStyle(name)
+        return {
+          value: name,
+          content: (
+            <>
+              <Icon className="text-primary" />
+              {title}
+              {stats?.[name] && <SeverityCounts counts={stats[name]} />}
+            </>
+          ),
+        }
+      })}
       selected={selected}
       onChange={onChange}
     />
