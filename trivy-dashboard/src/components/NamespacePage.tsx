@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { AlertTriangle, Search, X } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
 import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
@@ -9,6 +9,7 @@ import { ReportsList } from "./ReportsList"
 import { TypeFilter } from "./TypeFilter"
 import { Button } from "./ui/button"
 import { PageHeader } from "./ui/page-header"
+import { SearchInput } from "./ui/search-input"
 import { EmptyState, LoadingState } from "./ui/state"
 
 const SEARCH_DELAY = 300
@@ -26,7 +27,7 @@ interface NamespacePageProps {
 function pageTitle(namespaces: string[]): string {
   if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
   if (namespaces[0] === CLUSTER_SCOPED_NAMESPACE) return "Cluster level"
-  return namespaces.join(", ")
+  return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
 }
 
 export function NamespacePage({
@@ -73,27 +74,12 @@ export function NamespacePage({
       <PageHeader title={pageTitle(namespaces)}>
         <div className="flex w-full items-center gap-2 sm:w-auto">
           {notice}
-          <div className="relative flex-1 sm:w-64">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              aria-label="Search reports"
-              className="h-9 w-full rounded-xl border bg-card px-9 text-sm shadow-sm outline-none transition-shadow focus:ring-2 focus:ring-primary/50"
-              placeholder="Search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            label="Search reports"
+            value={search}
+            onChange={setSearch}
+            className="min-w-0 flex-1 sm:w-64"
+          />
           <Button
             variant="outline"
             size="sm"

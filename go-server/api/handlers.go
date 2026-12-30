@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -139,6 +140,8 @@ type SeverityTotals struct {
 type TypeBreakdown struct {
 	Scanned int `json:"scanned"`
 	Failed  int `json:"failed"`
+	// Rated reports count findings by severity; an SBOM does not.
+	Rated int `json:"rated"`
 	SeverityTotals
 }
 
@@ -629,6 +632,7 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(clusters) > 0 {
+		sortClusters(clusters)
 		writeJSON(w, http.StatusOK, Response{
 			Code:    CodeSuccess,
 			Message: "Success (k8s)",
@@ -661,6 +665,7 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 			clusters = append(clusters, cluster)
 		}
 		if len(clusters) > 0 {
+			sortClusters(clusters)
 			writeJSON(w, http.StatusOK, Response{
 				Code:    CodeSuccess,
 				Message: "Success (cache)",
@@ -684,6 +689,11 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 		Message: "Success (k8s empty)",
 		Data:    []Cluster{},
 	})
+}
+
+// sortClusters keeps the order of maps, which is random, out of the menus.
+func sortClusters(clusters []Cluster) {
+	slices.SortFunc(clusters, func(a, b Cluster) int { return strings.Compare(a.Name, b.Name) })
 }
 
 func (h *Handler) namespacesWithReports(cluster string, scope auth.AccessSnapshot) []Namespace {
@@ -1299,6 +1309,9 @@ func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSn
 		overview.SeverityTotals.Low += low
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
+		if isRated(report) {
+			breakdown.Rated++
+		}
 		if critical > 0 || high > 0 || medium > 0 || low > 0 {
 			breakdown.Failed++
 		}

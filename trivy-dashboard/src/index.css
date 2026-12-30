@@ -106,18 +106,13 @@
   }
 
   /* Subtle pulse animation for severity indicators */
-  @keyframes severity-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.7;
-    }
+
+  .scrollbar-none {
+    scrollbar-width: none;
   }
 
-  .severity-pulse {
-    animation: severity-pulse 2s ease-in-out infinite;
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
   }
 
   /* Smooth scrollbar */

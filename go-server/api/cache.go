@@ -2027,6 +2027,16 @@ func extractSummaryCounts(report Report) (int, int, int, int) {
 	return getInt("criticalCount"), getInt("highCount"), getInt("mediumCount"), getInt("lowCount")
 }
 
+func isRated(report Report) bool {
+	data, _ := report.Data.(map[string]interface{})
+	if nested, ok := data["report"].(map[string]interface{}); ok {
+		data = nested
+	}
+	summary, _ := data["summary"].(map[string]interface{})
+	_, ok := summary["criticalCount"]
+	return ok
+}
+
 func (c *Cache) GetOverviewData(clusterFilter string) *ClusterOverview {
 	overview := &ClusterOverview{
 		SeverityTotals:         SeverityTotals{},

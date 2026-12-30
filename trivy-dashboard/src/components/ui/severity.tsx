@@ -57,7 +57,7 @@ export function SeverityCards({ totals }: { totals: SeverityTotals }) {
                 {totals[severity].toLocaleString()}
               </p>
             </div>
-            <div className="rounded-xl border bg-background/50 p-2.5">
+            <div className="hidden rounded-xl border bg-background/50 p-2.5 sm:block">
               <Icon className={cn("h-6 w-6", color)} />
             </div>
           </div>

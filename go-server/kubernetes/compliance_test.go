@@ -90,3 +90,19 @@ func TestComplianceWithoutResults(t *testing.T) {
 		t.Fatal("only compliance reports are converted")
 	}
 }
+
+func TestComplianceWithoutResultsHasNoCounts(t *testing.T) {
+	obj := complianceObject(nil)
+	obj["spec"] = map[string]interface{}{"compliance": map[string]interface{}{"title": "NSA"}}
+	report, ok := complianceReport(obj)
+	if !ok {
+		t.Fatal("not recognised")
+	}
+	summary := report["summary"].(map[string]interface{})
+	if summary["title"] != "NSA" || summary["controlCount"] != int64(0) {
+		t.Errorf("summary = %v", summary)
+	}
+	if _, ok := summary["criticalCount"]; ok {
+		t.Error("zero failures without results look like a pass")
+	}
+}

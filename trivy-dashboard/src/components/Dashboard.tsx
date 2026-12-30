@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo } from "react"
+import { Suspense, useEffect, useMemo, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
@@ -47,6 +47,12 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   useEffect(() => {
     if (!cluster && onlyCluster) update({ cluster: onlyCluster }, { replace: true })
   }, [cluster, onlyCluster, update])
+
+  const main = useRef<HTMLElement>(null)
+  const page = [cluster, selectedNamespaces, view.types].join("|")
+  useEffect(() => {
+    main.current?.scrollTo(0, 0)
+  }, [page])
 
   const selectCluster = (name?: string) =>
     update({ cluster: name, namespaces: undefined, types: [], search: "", report: null })
@@ -112,7 +118,10 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         onSelectCluster={selectCluster}
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
       />
-      <main className="scrollbar-thin flex-1 overflow-y-auto bg-gradient-to-br from-background via-background to-muted/30 p-4 pt-16 md:p-6">
+      <main
+        ref={main}
+        className="scrollbar-thin flex-1 overflow-y-auto bg-gradient-to-br from-background via-background to-muted/30 p-4 pt-16 md:p-6"
+      >
         <div className="mx-auto flex max-w-7xl flex-col gap-5">
           {selectedNamespaces ? (
             <NamespacePage

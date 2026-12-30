@@ -68,14 +68,22 @@ interface NavItemProps {
 function NavItem({ label, icon: Icon, selected, collapsed, risk, onClick }: NavItemProps) {
   // One number per place: the count of its worst severity.
   const worst = risk && (risk.critical > 0 ? "critical" : "high")
+  const ref = useRef<HTMLButtonElement>(null)
+  const opened = useRef(false)
+  useEffect(() => {
+    // Centred at first, because the entries above may still be loading.
+    if (selected) ref.current?.scrollIntoView({ block: opened.current ? "nearest" : "center" })
+    opened.current = true
+  }, [selected])
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       aria-current={selected ? "page" : undefined}
       title={risk ? `${label}: ${risk.critical} critical, ${risk.high} high` : label}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-sm transition-all duration-150",
+        "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-sm outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-primary/50",
         collapsed && "justify-center px-1.5",
         selected
           ? "bg-gradient-to-r from-primary to-primary/85 font-medium text-primary-foreground shadow-md shadow-primary/20"

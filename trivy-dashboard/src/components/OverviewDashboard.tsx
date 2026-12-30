@@ -40,7 +40,7 @@ function TypeProgress({
   stats: TypeBreakdown
   onClick: () => void
 }) {
-  const clean = Math.round(((stats.scanned - stats.failed) / stats.scanned) * 100)
+  const clean = Math.round(((stats.rated - stats.failed) / stats.rated) * 100)
   const healthy = clean > 80
   return (
     <button
@@ -53,26 +53,30 @@ function TypeProgress({
           <TypeIcon type={type.name} className="p-1" />
           <span className="truncate font-semibold">{typeLabel(type)}</span>
         </span>
-        <span
-          className={cn(
-            "whitespace-nowrap rounded px-1.5 text-[11px] font-semibold",
-            healthy
-              ? "bg-green-500/10 text-green-600 dark:text-green-400"
-              : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-          )}
-        >
-          {clean}% clean
+        {stats.rated > 0 && (
+          <span
+            className={cn(
+              "whitespace-nowrap rounded px-1.5 text-[11px] font-semibold",
+              healthy
+                ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+            )}
+          >
+            {clean}% clean
+          </span>
+        )}
+      </span>
+      {stats.rated > 0 && (
+        <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          <span
+            className={cn("block h-full rounded-full", healthy ? "bg-green-500" : "bg-orange-500")}
+            style={{ width: `${clean}%` }}
+          />
         </span>
-      </span>
-      <span className="block h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <span
-          className={cn("block h-full rounded-full", healthy ? "bg-green-500" : "bg-orange-500")}
-          style={{ width: `${clean}%` }}
-        />
-      </span>
+      )}
       <span className="mt-1 flex justify-between text-[10px] text-muted-foreground">
         <span>{stats.scanned.toLocaleString()} scanned</span>
-        <span>{stats.failed.toLocaleString()} with issues</span>
+        {stats.rated > 0 && <span>{stats.failed.toLocaleString()} with issues</span>}
       </span>
     </button>
   )
@@ -102,7 +106,7 @@ export function OverviewDashboard({
         {notice}
       </PageHeader>
       <SeverityCards totals={overview.severity_totals} />
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Panel title="30-Day Trend" className="lg:col-span-2">
           {trends.data ? (
             <TrendChart points={trends.data} />
@@ -125,7 +129,7 @@ export function OverviewDashboard({
           </div>
         </Panel>
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Panel title="Top Vulnerable Workloads">
           <div className={list}>
             {overview.top_vulnerable_workloads.map((workload) => (

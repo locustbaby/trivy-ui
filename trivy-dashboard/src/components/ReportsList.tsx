@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useCallback, useMemo } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
 import { type Report, type ReportListQuery, type ReportRef } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { summarizeReport } from "../lib/reportSummary"
 import { SEVERITIES, severityColumn } from "../lib/severity"
 import { queries } from "../lib/queries"
 import { cn, timeAgo } from "../lib/utils"
+import { LoadMore } from "./ui/load-more"
 import { SeverityCell } from "./ui/severity"
 import { EmptyState, ErrorState, LoadingState } from "./ui/state"
 import { TypeIcon } from "./ui/type-icon"
@@ -30,14 +30,20 @@ function ReportRow({ report, showNamespace, onSelect }: ReportRowProps) {
     summary.kind,
     summary.image,
     summary.components > 0 && `${summary.components.toLocaleString()} components`,
-    summary.controls && `${summary.controls.failed} of ${summary.controls.total} controls failed`,
+    summary.controls &&
+      (summary.controls.total > 0
+        ? `${summary.controls.failed} of ${summary.controls.total} controls failed`
+        : "Not assessed yet"),
   ].filter(Boolean)
   return (
     <button
       type="button"
       title={name}
       onClick={() => onSelect({ cluster, namespace, type, name })}
-      className={cn(ROW, "group w-full py-3 text-left transition-colors hover:bg-primary/5")}
+      className={cn(
+        ROW,
+        "group w-full py-3 text-left outline-none transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50",
+      )}
     >
       <span title={reportTypeStyle(type).title}>
         <TypeIcon type={type} className="p-2" />
@@ -80,7 +86,6 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
     isFetchingNextPage,
     fetchNextPage,
   } = useInfiniteQuery(queries.reports(query))
-  const endOfList = useRef<HTMLDivElement>(null)
 
   // A report that moved between pages while they were read appears once.
   const reports = useMemo(
@@ -92,16 +97,7 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
     [data],
   )
 
-  const loadMore = hasNextPage && !isFetchingNextPage && !isPlaceholderData
-  useEffect(() => {
-    const target = endOfList.current
-    if (!loadMore || !target) return
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) void fetchNextPage()
-    })
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [loadMore, fetchNextPage])
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
   if (!data) {
     return error ? (
@@ -120,7 +116,12 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
         isPlaceholderData && "opacity-50",
       )}
     >
-      <div className={cn(ROW, "border-b py-2.5 text-xs font-medium text-muted-foreground")}>
+      <div
+        className={cn(
+          ROW,
+          "z-10 rounded-t-2xl border-b bg-card py-2.5 text-xs font-medium text-muted-foreground md:sticky md:-top-6",
+        )}
+      >
         <span className="flex-1">{total.toLocaleString()} reports</span>
         {SEVERITIES.map((severity) => (
           <span key={severity} className={cn(severityColumn(severity), "capitalize")}>
@@ -140,9 +141,7 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
         ))}
       </div>
       {hasNextPage && (
-        <div ref={endOfList} className="flex justify-center py-6">
-          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        </div>
+        <LoadMore onVisible={isFetchingNextPage || isPlaceholderData ? undefined : loadMore} />
       )}
     </div>
   )

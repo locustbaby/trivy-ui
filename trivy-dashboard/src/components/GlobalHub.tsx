@@ -71,7 +71,7 @@ export function GlobalHub({ clusters, onSelectCluster, userMenu }: GlobalHubProp
 
         <SeverityCards totals={totals} />
 
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <Panel title="Fleet Trend (30 Days)" icon={Activity} className="lg:col-span-2">
             <TrendChart points={trendsByCluster.get("") ?? []} />
           </Panel>

@@ -82,6 +82,8 @@ export interface SeverityTotals {
 export interface TypeBreakdown extends SeverityTotals {
   scanned: number
   failed: number
+  /** Reports that count findings by severity; an SBOM does not. */
+  rated: number
 }
 
 export interface WorkloadSummary {

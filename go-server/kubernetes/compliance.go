@@ -10,6 +10,11 @@ func complianceReport(obj map[string]interface{}) (map[string]interface{}, bool)
 	}
 	status, _ := obj["status"].(map[string]interface{})
 	title, controls := complianceControls(status)
+	if title == "" {
+		spec, _ := obj["spec"].(map[string]interface{})
+		compliance, _ := spec["compliance"].(map[string]interface{})
+		title, _ = compliance["title"].(string)
+	}
 	failed := map[string]int64{}
 	var assessed, failures int64
 	for _, control := range controls {
@@ -22,17 +27,16 @@ func complianceReport(obj map[string]interface{}) (map[string]interface{}, bool)
 			failed[strings.ToUpper(control.severity)]++
 		}
 	}
-	report := map[string]interface{}{
-		"summary": map[string]interface{}{
-			"title":         title,
-			"criticalCount": failed["CRITICAL"],
-			"highCount":     failed["HIGH"],
-			"mediumCount":   failed["MEDIUM"],
-			"lowCount":      failed["LOW"],
-			"failCount":     failures,
-			"controlCount":  assessed,
-		},
+	summary := map[string]interface{}{"title": title, "controlCount": assessed}
+	// Without results, zero failures would look like a pass.
+	if assessed > 0 {
+		summary["criticalCount"] = failed["CRITICAL"]
+		summary["highCount"] = failed["HIGH"]
+		summary["mediumCount"] = failed["MEDIUM"]
+		summary["lowCount"] = failed["LOW"]
+		summary["failCount"] = failures
 	}
+	report := map[string]interface{}{"summary": summary}
 	if updated, ok := status["updateTimestamp"]; ok {
 		report["updateTimestamp"] = updated
 	}
