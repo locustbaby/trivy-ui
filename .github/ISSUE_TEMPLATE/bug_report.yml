@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw instead. Screenshots help; remove internal names first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: trivy-ui version
+      placeholder: v0.0.5
+    validations:
+      required: true
+  - type: input
+    id: operator
+    attributes:
+      label: trivy-operator version
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is trivy-ui installed?
+      options: [Helm chart, Kubernetes manifests, Docker, From source]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or a sample report
+      description: Server log, browser console, or the report that shows the problem. Remove tokens, registry names and other internal data.
+      render: shell
