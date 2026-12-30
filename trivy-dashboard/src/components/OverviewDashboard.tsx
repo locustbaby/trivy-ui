@@ -8,7 +8,7 @@ import {
 } from "../api/client"
 import { queries } from "../lib/queries"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { scannedName } from "../lib/reportSummary"
+import { owner, scannedName } from "../lib/reportSummary"
 import type { FindingSeverity } from "../lib/severity"
 import { LinkRow } from "./LinkRow"
 import { SeverityCards, SeverityCells, SeverityHeads } from "./Severity"
@@ -100,14 +100,17 @@ export function OverviewDashboard({
 
   return (
     <>
-      <SeverityCards totals={overview.severity_totals} types={overview.scan_types_breakdown} />
+      <SeverityCards overview={overview} />
       <TrendChart points={trends.data ?? []} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <RankedCard title="Top workloads" empty={workloads.length === 0}>
           {workloads.map((workload) => (
             <LinkRow
               key={[workload.namespace, workload.type, workload.name].join("/")}
-              title={scannedName(workload.resource ?? workload.name, workload.container)}
+              title={scannedName(
+                owner(workload.kind ?? "", workload.resource ?? workload.name).name,
+                workload.container,
+              )}
               hint={workload.name}
               detail={[workload.namespace, reportTypeStyle(workload.type).title]
                 .filter(Boolean)

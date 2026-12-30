@@ -102,6 +102,7 @@ export interface WorkloadSummary {
   cluster: string
   namespace: string
   name: string
+  kind?: string
   resource?: string
   container?: string
   type: string
@@ -125,6 +126,8 @@ export interface NamespaceSummary {
 export interface ClusterOverview {
   total_reports: number
   severity_totals: SeverityTotals
+  /** Vulnerabilities with every image counted once, however many containers run it. */
+  images: SeverityTotals & { count: number }
   scan_types_breakdown: Record<string, TypeBreakdown>
   top_vulnerable_workloads: WorkloadSummary[]
   vulnerable_clusters?: ClusterSummary[]
