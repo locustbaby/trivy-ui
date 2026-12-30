@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { cn, PRESSED } from "../lib/utils"
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group"
 
 interface FilterGroupProps {
@@ -21,7 +22,7 @@ export function FilterGroup({ label, options, selected, onChange }: FilterGroupP
       onValueChange={onChange}
     >
       {options.map(({ value, content }) => (
-        <ToggleGroupItem key={value} value={value} className="shrink-0 px-3">
+        <ToggleGroupItem key={value} value={value} className={cn("shrink-0 px-3", PRESSED)}>
           {content}
         </ToggleGroupItem>
       ))}

@@ -4,6 +4,7 @@ import { TriangleAlert } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
 import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
+import { PRESSED } from "../lib/utils"
 import { ReportsList } from "./ReportsList"
 import { TypeFilter } from "./TypeFilter"
 import { SearchInput } from "./SearchInput"
@@ -77,6 +78,7 @@ export function NamespacePage({
           />
           <Toggle
             variant="outline"
+            className={PRESSED}
             pressed={view.issuesOnly}
             onPressedChange={(issuesOnly) => onUpdate({ issuesOnly })}
           >

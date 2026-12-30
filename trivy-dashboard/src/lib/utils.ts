@@ -5,6 +5,10 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/** A pressed filter, more visible than the default of a toggle. */
+export const PRESSED =
+  "data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:text-foreground"
+
 const RELATIVE_TIME = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "narrow" })
 
 export function timeAgo(value: string): string {
