@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -17,7 +18,7 @@ import (
 
 func vulnerabilityHandler() *Handler {
 	finding := func(id, severity, name, fixed string) unique.Handle[kubernetes.Finding] {
-		return unique.Make(kubernetes.Finding{ID: id, Severity: severity, Title: "about " + name, Package: name, Installed: "1", Fixed: fixed})
+		return unique.Make(kubernetes.Finding{ID: id, Severity: severity, Title: "about " + name, Package: name, PackageType: "deb", Installed: "1", Fixed: fixed})
 	}
 	openssl := finding("CVE-2024-1", "high", "openssl", "2")
 	report := func(namespace, kind, name, image string, findings ...unique.Handle[kubernetes.Finding]) Report {
@@ -46,9 +47,6 @@ func vulnerabilityHandler() *Handler {
 func getAs(t *testing.T, rules []auth.ScopeRule, path string, serve http.HandlerFunc) *httptest.ResponseRecorder {
 	t.Helper()
 	request := httptest.NewRequest(http.MethodGet, path, nil)
-	if id, found := strings.CutPrefix(request.URL.Path, "/api/v1/vulnerabilities/"); found {
-		request.SetPathValue("id", id)
-	}
 	access := auth.NewAccessSnapshot(auth.NewScopeSnapshot(rules), auth.UnrestrictedScope())
 	recorder := httptest.NewRecorder()
 	serve(recorder, request.WithContext(context.WithValue(request.Context(), authContextKey{}, RequestAuth{Access: access})))
@@ -69,9 +67,13 @@ var (
 )
 
 func TestGetVulnerabilities(t *testing.T) {
-	first := Vulnerability{ID: "CVE-2024-1", Severity: "critical", Fixable: true, Packages: []string{"libssl3", "openssl"}, Containers: 3, Images: 2}
-	inTeamA := Vulnerability{ID: "CVE-2024-1", Severity: "high", Title: "about openssl", Fixable: true, Packages: []string{"openssl"}, Containers: 2, Images: 1}
-	second := Vulnerability{ID: "CVE-2024-2", Severity: "low", Title: "about =zlib", Packages: []string{"=zlib"}, Containers: 1, Images: 1}
+	first := Vulnerability{ID: "CVE-2024-1", Severity: "critical", Title: "about libssl3", Fixable: true, Packages: []string{"libssl3", "openssl"}, affected: affected{Containers: 3, Images: 2}}
+	inTeamA := Vulnerability{ID: "CVE-2024-1", Severity: "high", Title: "about openssl", Fixable: true, Packages: []string{"openssl"}, affected: affected{Containers: 2, Images: 1}}
+	second := Vulnerability{ID: "CVE-2024-2", Severity: "low", Title: "about =zlib", Packages: []string{"=zlib"}, affected: affected{Containers: 1, Images: 1}}
+	inWeb := inTeamA
+	inWeb.Containers = 1
+	ofPackage := inTeamA
+	ofPackage.Installed, ofPackage.Fixed = []string{"1"}, []string{"2"}
 	for name, tc := range map[string]struct {
 		rules []auth.ScopeRule
 		query string
@@ -83,7 +85,9 @@ func TestGetVulnerabilities(t *testing.T) {
 		"severity":                           {onlyTeamA, "?severity=LOW", []Vulnerability{second}},
 		"fixable":                            {onlyTeamA, "?fixable=true", []Vulnerability{inTeamA}},
 		"package":                            {onlyTeamA, "?search=ZLIB", []Vulnerability{second}},
-		"resource":                           {onlyTeamA, "?search=web-app", []Vulnerability{{ID: "CVE-2024-1", Severity: "high", Title: "about openssl", Fixable: true, Packages: []string{"openssl"}, Containers: 1, Images: 1}, second}},
+		"resource":                           {onlyTeamA, "?search=web-app", []Vulnerability{inWeb, second}},
+		"of a package":                       {everywhere, "?package=openssl&packageType=deb", []Vulnerability{ofPackage}},
+		"of an image":                        {everywhere, "?image=find/search:1&package=openssl", []Vulnerability{}},
 		"nothing":                            {onlyTeamA, "?search=libssl3", []Vulnerability{}},
 		"page":                               {everywhere, "?page=2&pageSize=1", []Vulnerability{second}},
 		"page after the end":                 {everywhere, "?page=9", []Vulnerability{}},
@@ -91,11 +95,6 @@ func TestGetVulnerabilities(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var got struct{ Data []Vulnerability }
 			decodeData(t, getAs(t, tc.rules, "/api/v1/vulnerabilities"+tc.query, vulnerabilityHandler().GetVulnerabilities), &got)
-			for i := range got.Data {
-				if len(got.Data[i].Packages) > 1 {
-					got.Data[i].Title = "" // that of any of the packages
-				}
-			}
 			if !reflect.DeepEqual(got.Data, tc.want) {
 				t.Errorf("got  %+v\nwant %+v", got.Data, tc.want)
 			}
@@ -103,14 +102,36 @@ func TestGetVulnerabilities(t *testing.T) {
 	}
 }
 
-func TestGetVulnerability(t *testing.T) {
-	var got VulnerabilityDetails
-	decodeData(t, getAs(t, onlyTeamA, "/api/v1/vulnerabilities/cve-2024-1", vulnerabilityHandler().GetVulnerability), &got)
-	if len(got.Affected) != 2 || got.Affected[0].ResourceName != "web-app" || got.Affected[1].ResourceName != "worker-app" {
-		t.Errorf("affected = %+v", got.Affected)
+func TestGetPackages(t *testing.T) {
+	for query, want := range map[string]string{
+		"":                          "openssl deb 1/1 in 1, =zlib deb 1/0 in 1",
+		"?fixable=true":             "openssl deb 1/1 in 1",
+		"?vulnerability=cve-2024-1": "openssl deb 1/1 in 1 [1]->[2]",
+		"?image=shop/web:1":         "openssl deb 1/1 in 1 [1]->[2], =zlib deb 1/0 in 1 [1]->[]",
+	} {
+		var got struct{ Data []VulnerablePackage }
+		decodeData(t, getAs(t, onlyTeamA, "/api/v1/packages"+query, vulnerabilityHandler().GetPackages), &got)
+		var list []string
+		for _, item := range got.Data {
+			text := fmt.Sprintf("%s %s %d/%d in %d", item.Name, item.Type, item.Low+item.High, item.Fixable.Low+item.Fixable.High, item.Images)
+			if query == "?vulnerability=cve-2024-1" || query == "?image=shop/web:1" {
+				text += fmt.Sprintf(" %v->%v", item.Installed, item.Fixed)
+			}
+			list = append(list, text)
+		}
+		if got := strings.Join(list, ", "); got != want {
+			t.Errorf("%q: %s, want %s", query, got, want)
+		}
 	}
-	if recorder := getAs(t, onlyTeamA, "/api/v1/vulnerabilities/CVE-0", vulnerabilityHandler().GetVulnerability); recorder.Code != http.StatusNotFound {
-		t.Errorf("unknown vulnerability: status %d", recorder.Code)
+}
+
+func TestGetPackages_KeepsKindsApart(t *testing.T) {
+	finding := func(kind string) unique.Handle[kubernetes.Finding] {
+		return unique.Make(kubernetes.Finding{ID: "CVE-" + kind, Severity: "high", Package: "tar", PackageType: kind})
+	}
+	reports := []Report{{Type: "vulnerabilityreports", Findings: kubernetes.Findings{finding("npm"), finding("deb")}}}
+	if got := (vulnerabilityQuery{}).packages(reports); len(got) != 2 || got[0].High != 1 || got[1].High != 1 {
+		t.Errorf("packages = %+v", got)
 	}
 }
 
@@ -135,7 +156,7 @@ func TestGetVulnerabilities_FiltersKeepTheCounts(t *testing.T) {
 		}
 	}
 	rows, err := csv.NewReader(getAs(t, everywhere, "/api/v1/vulnerabilities?fixable=true&format=csv", h.GetVulnerabilities).Body).ReadAll()
-	if err != nil || len(rows) != 2 || rows[1][11] != "2" {
+	if err != nil || len(rows) != 2 || rows[1][6] != "2" {
 		t.Errorf("rows = %v, %v; want only the package that can be fixed", rows, err)
 	}
 	totals := h.getOverviewForScope(overviewFilter{}, auth.NewAccessSnapshot(auth.UnrestrictedScope(), auth.UnrestrictedScope())).Vulnerabilities
@@ -154,25 +175,42 @@ func TestGetVulnerabilities_CSV(t *testing.T) {
 		t.Fatalf("%d rows, want a header and one for each affected package: %v", len(rows), rows)
 	}
 	for _, row := range rows[1:] {
-		if row[0] == "CVE-2024-2" && row[9] != "'=zlib" {
-			t.Errorf("package %q could run as a formula", row[9])
+		if row[0] == "CVE-2024-2" && row[3] != "'=zlib" {
+			t.Errorf("package %q could run as a formula", row[3])
 		}
 	}
 }
 
 func TestGetImages(t *testing.T) {
-	var got struct{ Data []ImageSummary }
+	var got struct{ Data []VulnerableImage }
 	decodeData(t, getAs(t, onlyTeamA, "/api/v1/images", vulnerabilityHandler().GetImages), &got)
 	if len(got.Data) != 1 {
 		t.Fatalf("images = %+v", got.Data)
 	}
 	image := got.Data[0]
-	if image.Image != "shop/web:1" || image.Name != "shop/web:1" || strings.Join(image.Clusters, " ") != "prod" || image.Containers != 2 || image.Fixable.High == 0 || strings.Join(image.UsedBy, " ") != "team-a/web-app team-a/worker-app" {
+	if image.Image != "shop/web:1" || image.Name != "shop/web:1" || strings.Join(image.Clusters, " ") != "prod" || image.Containers != 2 ||
+		image.High != 1 || image.Fixable.High != 1 || image.Low != 1 || strings.Join(image.UsedBy, " ") != "team-a/web-app team-a/worker-app" {
 		t.Errorf("image = %+v", image)
 	}
-	decodeData(t, getAs(t, everywhere, "/api/v1/images?search=search-app", vulnerabilityHandler().GetImages), &got)
-	if len(got.Data) != 1 || got.Data[0].Image != "find/search:1" {
-		t.Errorf("search by resource = %+v", got.Data)
+	for query, want := range map[string]string{"search=search-app": "find/search:1", "vulnerability=CVE-2024-2": "shop/web:1", "package=libssl3": "find/search:1"} {
+		decodeData(t, getAs(t, everywhere, "/api/v1/images?"+query, vulnerabilityHandler().GetImages), &got)
+		if len(got.Data) != 1 || got.Data[0].Image != want {
+			t.Errorf("%s = %+v", query, got.Data)
+		}
+	}
+}
+
+func TestImages_OpenTheNewestReport(t *testing.T) {
+	report := func(name, scanned string) Report {
+		return Report{Type: "vulnerabilityreports", Name: name, Ref: ReportRef{Name: name},
+			Findings: kubernetes.Findings{unique.Make(kubernetes.Finding{ID: "CVE-1", Severity: "high"})},
+			Data: map[string]interface{}{"report": map[string]interface{}{
+				"updateTimestamp": scanned, "artifact": map[string]interface{}{"repository": "team/web", "tag": "1"},
+			}}}
+	}
+	got := (vulnerabilityQuery{}).images([]Report{report("a", "2026-01-01T00:00:00Z"), report("b", "2026-01-02T00:00:00Z"), report("c", "2025-12-31T00:00:00Z")})
+	if len(got) != 1 || got[0].Report.Name != "b" || got[0].High != 1 || got[0].Containers != 3 {
+		t.Errorf("images = %+v", got)
 	}
 }
 

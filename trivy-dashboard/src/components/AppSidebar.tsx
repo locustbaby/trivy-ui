@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import {
-  Bug,
-  Container,
-  Globe,
-  Layers,
-  LayoutDashboard,
-  Shield,
-  type LucideIcon,
-} from "lucide-react"
+import { Bug, Globe, Layers, LayoutDashboard, Shield, type LucideIcon } from "lucide-react"
 import {
   CLUSTER_SCOPED_NAMESPACE,
   type AuthMe,
@@ -15,7 +7,7 @@ import {
   type NamespaceSummary,
 } from "../api/client"
 import { severityBadge } from "../lib/severity"
-import { ALL_NAMESPACES, type Page } from "../lib/useView"
+import { ALL_NAMESPACES } from "../lib/useView"
 import { cn } from "../lib/utils"
 import { ClusterSwitcher } from "./ClusterSwitcher"
 import { UserMenu } from "./UserMenu"
@@ -98,12 +90,12 @@ interface AppSidebarProps {
   risks: NamespaceSummary[]
   selectedCluster?: string
   selectedNamespaces?: string[]
-  selectedPage?: Page
+  vulnerabilitiesSelected: boolean
   user?: AuthMe
   onLogout: () => void
   onSelectCluster: (cluster?: string) => void
   onSelectNamespaces: (namespaces?: string[]) => void
-  onSelectPage: (page: Page) => void
+  onSelectVulnerabilities: () => void
 }
 
 export function AppSidebar({
@@ -113,12 +105,12 @@ export function AppSidebar({
   risks,
   selectedCluster,
   selectedNamespaces,
-  selectedPage,
+  vulnerabilitiesSelected,
   user,
   onLogout,
   onSelectCluster,
   onSelectNamespaces,
-  onSelectPage,
+  onSelectVulnerabilities,
 }: AppSidebarProps) {
   const { setOpenMobile } = useSidebar()
   const [filter, setFilter] = useState("")
@@ -127,10 +119,6 @@ export function AppSidebar({
   )
   const shownNamespaces = namespaces.filter((name) => name.includes(filter.trim().toLowerCase()))
   const isSelected = (name: string) => selectedNamespaces?.includes(name) ?? false
-  const openPage = (page: Page) => {
-    onSelectPage(page)
-    setOpenMobile(false)
-  }
   const open = (target?: string[]) => {
     onSelectNamespaces(target)
     setOpenMobile(false)
@@ -173,20 +161,17 @@ export function AppSidebar({
             <NavItem
               label="Overview"
               icon={LayoutDashboard}
-              selected={!selectedNamespaces && !selectedPage}
+              selected={!selectedNamespaces && !vulnerabilitiesSelected}
               onClick={() => open(undefined)}
             />
             <NavItem
               label="Vulnerabilities"
               icon={Bug}
-              selected={selectedPage === "vulnerabilities"}
-              onClick={() => openPage("vulnerabilities")}
-            />
-            <NavItem
-              label="Images"
-              icon={Container}
-              selected={selectedPage === "images"}
-              onClick={() => openPage("images")}
+              selected={vulnerabilitiesSelected}
+              onClick={() => {
+                onSelectVulnerabilities()
+                setOpenMobile(false)
+              }}
             />
             {selectedCluster && (
               <NavItem

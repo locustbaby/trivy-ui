@@ -5,7 +5,7 @@ import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
 import { lazyWithReload } from "../lib/lazyWithReload"
 import { queries } from "../lib/queries"
-import { ALL_NAMESPACES, reportLink, useView, type Page, type View } from "../lib/useView"
+import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
 import { AppSidebar } from "./AppSidebar"
 import { CustomErrorPage } from "./CustomErrorPage"
 import { NamespacePage } from "./NamespacePage"
@@ -27,19 +27,13 @@ const FleetOverview = lazyWithReload(() =>
 const VulnerabilitiesPage = lazyWithReload(() =>
   import("./VulnerabilitiesPage").then((module) => ({ default: module.VulnerabilitiesPage })),
 )
-const VulnerabilityDetails = lazyWithReload(() =>
-  import("./VulnerabilityDetails").then((module) => ({ default: module.VulnerabilityDetails })),
+const VulnerableDetails = lazyWithReload(() =>
+  import("./VulnerableDetails").then((module) => ({ default: module.VulnerableDetails })),
 )
-const ImagesPage = lazyWithReload(() =>
-  import("./ImagesPage").then((module) => ({ default: module.ImagesPage })),
-)
-
-const PAGE_TITLES: Record<Page, string> = { vulnerabilities: "Vulnerabilities", images: "Images" }
-
 const isClusterLevel = (namespaces?: string[]) => namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
 
-function pageTitle({ cluster, page, namespaces }: View, onlyCluster?: string): string {
-  if (page) return PAGE_TITLES[page]
+function pageTitle({ cluster, grouping, namespaces }: View, onlyCluster?: string): string {
+  if (grouping) return "Vulnerabilities"
   if (!cluster) return "All clusters"
   if (!namespaces) return onlyCluster ? "Overview" : cluster
   if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
@@ -49,14 +43,14 @@ function pageTitle({ cluster, page, namespaces }: View, onlyCluster?: string): s
 
 /** A new page starts without the filters of the last one. */
 const START = {
-  page: undefined,
+  grouping: undefined,
   namespaces: undefined,
   types: [],
   search: "",
   severities: [],
   fixableOnly: false,
   report: null,
-  vulnerability: undefined,
+  focus: undefined,
 }
 
 interface DashboardProps {
@@ -86,7 +80,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   const { by, ascending } = view.sort
   const page = [
     cluster,
-    view.page,
+    view.grouping,
     selectedNamespaces,
     view.types,
     view.severities,
@@ -98,7 +92,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   }, [page])
 
   const openVulnerabilities = (severity: string) =>
-    update({ ...START, page: "vulnerabilities", severities: [severity] })
+    update({ ...START, grouping: "vulnerabilities", severities: [severity] })
 
   const selectCluster = (name?: string) => update({ ...START, cluster: name })
 
@@ -141,12 +135,12 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         risks={overview.data?.vulnerable_namespaces ?? []}
         selectedCluster={cluster}
         selectedNamespaces={selectedNamespaces}
-        selectedPage={view.page}
+        vulnerabilitiesSelected={view.grouping !== undefined}
         user={user}
         onLogout={onLogout}
         onSelectCluster={selectCluster}
         onSelectNamespaces={(target) => openPage({ namespaces: target })}
-        onSelectPage={(target) => update({ ...START, page: target })}
+        onSelectVulnerabilities={() => update({ ...START, grouping: "packages" })}
       />
       <SidebarInset className="min-w-0">
         <PageHeader title={pageTitle(view, onlyCluster)}>
@@ -159,10 +153,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         </PageHeader>
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4 p-4 md:p-6">
           <Suspense fallback={<LoadingState />}>
-            {view.page === "vulnerabilities" ? (
-              <VulnerabilitiesPage view={view} onUpdate={update} />
-            ) : view.page === "images" ? (
-              <ImagesPage view={view} onUpdate={update} />
+            {view.grouping ? (
+              <VulnerabilitiesPage view={view} grouping={view.grouping} onUpdate={update} />
             ) : !cluster ? (
               <FleetOverview
                 clusters={clusters.data}
@@ -204,12 +196,14 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
           </Suspense>
         </div>
       </SidebarInset>
-      {view.vulnerability && !view.report && (
+      {view.focus && !view.report && (
         <Suspense fallback={null}>
-          <VulnerabilityDetails
-            id={view.vulnerability}
+          <VulnerableDetails
+            key={JSON.stringify(view.focus)}
+            focus={view.focus}
             cluster={cluster}
-            onClose={() => update({ vulnerability: undefined })}
+            onClose={() => update({ focus: undefined })}
+            onSelect={(focus) => update({ focus })}
             onSelectReport={(report) => update({ report })}
           />
         </Suspense>
@@ -223,8 +217,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
             cluster={view.report.cluster}
             namespace={view.report.namespace}
             isSingleClusterMode={clusters.data.length <= 1}
-            byImage={view.page !== undefined}
-            search={view.vulnerability}
+            byImage={view.focus !== undefined}
             onClose={() => update({ report: null })}
             shareUrl={window.location.href}
           />

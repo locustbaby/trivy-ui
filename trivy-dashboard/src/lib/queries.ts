@@ -7,11 +7,11 @@ import {
 import {
   api,
   ApiError,
+  type Grouping,
   type PaginatedResponse,
-  type PlaceQuery,
   type ReportListQuery,
   type ReportRef,
-  type VulnerabilityQuery,
+  type VulnerableQuery,
 } from "../api/client"
 
 const REFRESH_INTERVAL = 15_000
@@ -78,24 +78,11 @@ export const queries = {
       ...growing,
     }),
 
-  vulnerabilities: (query: VulnerabilityQuery) =>
+  vulnerable: <G extends Grouping>(grouping: G, query: VulnerableQuery) =>
     infiniteQueryOptions({
-      queryKey: ["vulnerabilities", query],
+      queryKey: ["vulnerable", grouping, query],
       queryFn: ({ signal, pageParam }) =>
-        api.getVulnerabilities(query, pageParam, PAGE_SIZE, signal),
-      ...growing,
-    }),
-
-  vulnerability: (id: string, cluster?: string) =>
-    queryOptions({
-      queryKey: ["vulnerability", cluster, id],
-      queryFn: ({ signal }) => api.getVulnerability(id, cluster, signal),
-    }),
-
-  images: (query: PlaceQuery) =>
-    infiniteQueryOptions({
-      queryKey: ["images", query],
-      queryFn: ({ signal, pageParam }) => api.getImages(query, pageParam, PAGE_SIZE, signal),
+        api.getVulnerable(grouping, query, pageParam, PAGE_SIZE, signal),
       ...growing,
     }),
 

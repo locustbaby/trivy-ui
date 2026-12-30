@@ -61,10 +61,8 @@ interface ReportDetailsProps {
   cluster: string
   namespace: string
   isSingleClusterMode?: boolean
-  /** Names the image instead of the container, for pages that list images. */
+  /** Names the image instead of the container, for a report opened from an image. */
   byImage?: boolean
-  /** The search to start with. */
-  search?: string
   onClose: () => void
   shareUrl: string
 }
@@ -76,7 +74,6 @@ export function ReportDetails({
   namespace,
   isSingleClusterMode = false,
   byImage = false,
-  search,
   onClose,
   shareUrl,
 }: ReportDetailsProps) {
@@ -147,7 +144,7 @@ export function ReportDetails({
               )}
               <ReportFacts facts={readFacts(report, !isSingleClusterMode)} />
               {findings ? (
-                <FindingsList {...findings} initialSearch={search} />
+                <FindingsList {...findings} />
               ) : (
                 <pre className="overflow-x-auto rounded-md border bg-muted p-4 text-xs">
                   {JSON.stringify(asObject(data).report ?? data, null, 2)}
