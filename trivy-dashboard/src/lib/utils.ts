@@ -5,9 +5,10 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatReportTypeName(name: string): string {
-  let formatted = name.replace(/Report$/i, "")
-  formatted = formatted.replace(/([a-z])([A-Z])/g, "$1 $2")
-  formatted = formatted.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-  return formatted.trim()
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Request failed"
+}
+
+export function isAbort(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError"
 }

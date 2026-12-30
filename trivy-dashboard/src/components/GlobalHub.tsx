@@ -1,37 +1,21 @@
 import * as React from "react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { api } from "../api/client"
 import type { ClusterOverview, TrendRecord, Cluster } from "../api/client"
-import {
-  Shield,
-  Server,
-  Activity,
-  ShieldCheck,
-  Loader2,
-  X,
-  AlertTriangle,
-  AlertCircle,
-  Info,
-  ChevronRight,
-  ArrowUpRight,
-} from "lucide-react"
-import { Button } from "./ui/button"
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-} from "recharts"
+import { Activity, ArrowUpRight, Server, Shield, ShieldCheck } from "lucide-react"
+import { TrendChart } from "./TrendChart"
+import { Panel, PanelRow } from "./ui/panel"
+import { SeverityBadges, SeverityCards } from "./ui/severity"
+import { ErrorState, LoadingState } from "./ui/state"
+import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 interface GlobalHubProps {
   clusters: Cluster[]
   onSelectCluster: (cluster: string) => void
+  userMenu?: ReactNode
 }
 
-function GlobalHubInternal({ clusters, onSelectCluster }: GlobalHubProps) {
+function GlobalHubInternal({ clusters, onSelectCluster, userMenu }: GlobalHubProps) {
   const [globalData, setGlobalData] = useState<ClusterOverview | null>(null)
   const [globalTrends, setGlobalTrends] = useState<TrendRecord[]>([])
   const [clusterTrends, setClusterTrends] = useState<Record<string, TrendRecord[]>>({})
@@ -51,7 +35,7 @@ function GlobalHubInternal({ clusters, onSelectCluster }: GlobalHubProps) {
       setError(undefined)
       try {
         const [ovData, trData] = await Promise.all([
-          api.getOverview(undefined, controller.signal),
+          api.getOverview(undefined, undefined, controller.signal),
           api.getOverviewTrends(undefined, 30, controller.signal),
         ])
         if (generation !== generationRef.current) return
@@ -81,19 +65,6 @@ function GlobalHubInternal({ clusters, onSelectCluster }: GlobalHubProps) {
     return () => controller.abort()
   }, [clusterKey, retryCount])
 
-  const chartData = useMemo(
-    () =>
-      globalTrends.map((t) => {
-        const d = new Date(t.timestamp)
-        return {
-          name: `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:00`,
-          critical: t.critical,
-          high: t.high,
-        }
-      }),
-    [globalTrends],
-  )
-
   const clusterHealth = useMemo(() => {
     return new Map(
       (globalData?.vulnerable_clusters || []).map((cluster) => [cluster.name, cluster]),
@@ -113,31 +84,10 @@ function GlobalHubInternal({ clusters, onSelectCluster }: GlobalHubProps) {
     return miniTrends[cname] || []
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4 text-muted-foreground">
-          <Loader2 className="h-10 w-10 animate-spin" />
-          <p className="text-sm">Loading Fleet Overview...</p>
-        </div>
-      </div>
-    )
+  if (loading) return <LoadingState label="Loading Fleet Overview..." />
+  if (!globalData && error) {
+    return <ErrorState message={error} onRetry={() => setRetryCount((count) => count + 1)} />
   }
-
-  if (!globalData && error && !loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card p-8 shadow-xl">
-          <X className="mb-1 h-12 w-12 text-destructive" />
-          <div className="text-center font-medium text-destructive">{error}</div>
-          <Button onClick={() => setRetryCount((count) => count + 1)} size="sm">
-            Retry
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
   if (!globalData) return null
 
   return (
@@ -163,180 +113,28 @@ function GlobalHubInternal({ clusters, onSelectCluster }: GlobalHubProps) {
               </p>
             </div>
           </div>
+          {userMenu}
         </header>
 
-        {/* Severity Totals Row */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            {
-              label: "Critical",
-              count: globalData.severity_totals.critical,
-              icon: Shield,
-              color: "text-red-500",
-              bg: "bg-red-500/10 border-red-500/20",
-            },
-            {
-              label: "High",
-              count: globalData.severity_totals.high,
-              icon: AlertTriangle,
-              color: "text-orange-500",
-              bg: "bg-orange-500/10 border-orange-500/20",
-            },
-            {
-              label: "Medium",
-              count: globalData.severity_totals.medium,
-              icon: AlertCircle,
-              color: "text-yellow-500",
-              bg: "bg-yellow-500/10 border-yellow-500/20",
-            },
-            {
-              label: "Low",
-              count: globalData.severity_totals.low,
-              icon: Info,
-              color: "text-blue-500",
-              bg: "bg-blue-500/10 border-blue-500/20",
-            },
-          ].map((sev, idx) => (
-            <div
-              key={idx}
-              className={`rounded-2xl border p-4 ${sev.bg} shadow-xs flex items-center justify-between`}
-            >
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {sev.label}
-                </p>
-                <h3 className={`mt-1 text-2xl font-bold tracking-tight sm:text-3xl ${sev.color}`}>
-                  {sev.count.toLocaleString()}
-                </h3>
-              </div>
-              <div className="shadow-xs rounded-xl border bg-background/50 p-2.5">
-                <sev.icon className={`h-5 w-5 ${sev.color}`} />
-              </div>
-            </div>
-          ))}
-        </div>
+        <SeverityCards totals={globalData.severity_totals} />
 
-        {/* Trend Chart & Cluster Ranking */}
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
-          {/* Global Trend Chart */}
-          <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-sm lg:col-span-2">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="flex items-center gap-2 text-base font-semibold">
-                  <Activity className="h-4 w-4 text-primary" />
-                  Fleet Vulnerability Trend (30 Days)
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Aggregated critical and high vulnerabilities across all clusters
-                </p>
-              </div>
-            </div>
-            <div className="h-[280px] min-h-[220px] w-full flex-1">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="globalColorCritical" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="globalColorHigh" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#f97316" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke="currentColor"
-                    className="text-muted-foreground/10"
-                  />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 12 }}
-                    stroke="currentColor"
-                    className="text-muted-foreground"
-                  />
-                  <YAxis
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 12 }}
-                    stroke="currentColor"
-                    className="text-muted-foreground"
-                  />
-                  <RechartsTooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      borderColor: "hsl(var(--border))",
-                      borderRadius: "12px",
-                      boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.1)",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="critical"
-                    stroke="#ef4444"
-                    fillOpacity={1}
-                    fill="url(#globalColorCritical)"
-                    strokeWidth={2.5}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="high"
-                    stroke="#f97316"
-                    fillOpacity={1}
-                    fill="url(#globalColorHigh)"
-                    strokeWidth={2.5}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Cluster Risk Ranking */}
-          <div className="flex flex-col justify-between rounded-2xl border bg-card p-5 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-base font-semibold">
-                <Server className="h-4 w-4 text-primary" />
-                Cluster Risk Ranking
-              </h3>
-              <span className="text-xs text-muted-foreground">{clusters.length} total</span>
-            </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Panel title="Fleet Trend (30 Days)" icon={Activity} className="lg:col-span-2">
+            <TrendChart points={globalTrends} />
+          </Panel>
+          <Panel title="Cluster Risk Ranking" icon={Server} detail={`${clusters.length} total`}>
             <div className="scrollbar-thin max-h-[280px] flex-1 space-y-2 overflow-y-auto pr-1">
-              {globalData.vulnerable_clusters?.map((c) => (
-                <button
-                  key={c.name}
-                  onClick={() => onSelectCluster(c.name)}
-                  className="group flex w-full items-center justify-between rounded-xl border bg-background/40 p-3 text-left transition-colors hover:bg-muted/50"
+              {globalData.vulnerable_clusters?.map((cluster) => (
+                <PanelRow
+                  key={cluster.name}
+                  title={cluster.name}
+                  onClick={() => onSelectCluster(cluster.name)}
                 >
-                  <div className="mr-2 min-w-0">
-                    <p className="truncate text-xs font-semibold transition-colors group-hover:text-primary sm:text-sm">
-                      {c.name}
-                    </p>
-                  </div>
-                  <div className="flex flex-shrink-0 items-center gap-1.5">
-                    {c.critical > 0 && (
-                      <span className="rounded bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-500">
-                        {c.critical.toLocaleString()} Crit
-                      </span>
-                    )}
-                    {c.high > 0 && (
-                      <span className="rounded bg-orange-500/10 px-2 py-0.5 text-[11px] font-medium text-orange-500">
-                        {c.high.toLocaleString()} High
-                      </span>
-                    )}
-                    {c.critical === 0 && c.high === 0 && (
-                      <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                        <ShieldCheck className="h-3.5 w-3.5" /> Healthy
-                      </span>
-                    )}
-                    <ChevronRight className="ml-1 h-4 w-4 text-muted-foreground/30 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
-                  </div>
-                </button>
+                  <SeverityBadges counts={{ critical: cluster.critical, high: cluster.high }} />
+                </PanelRow>
               ))}
             </div>
-          </div>
+          </Panel>
         </div>
 
         {/* Clusters Directory */}

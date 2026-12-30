@@ -1,38 +1,37 @@
 import {
-  FileText,
-  Shield,
-  Server,
-  Moon,
-  Sun,
-  Menu,
-  X,
   ChevronLeft,
-  Bug,
-  ClipboardCheck,
-  KeyRound,
-  Cpu,
-  Users,
-  Boxes,
-  ShieldCheck,
-  LayoutDashboard,
+  Folder,
+  Globe,
   GripVertical,
+  LayoutDashboard,
+  Layers,
+  Menu,
+  Moon,
   Search,
+  Server,
+  Shield,
+  Sun,
+  X,
+  type LucideIcon,
 } from "lucide-react"
-import { cn, formatReportTypeName } from "@/lib/utils"
-import { Combobox } from "./combobox"
-import type { Cluster, ReportType } from "../../api/client"
+import { cn } from "@/lib/utils"
+import { ALL_NAMESPACES } from "@/lib/useView"
+import { Combobox } from "./ui/combobox"
+import { CLUSTER_SCOPED_NAMESPACE, type Cluster, type NamespaceSummary } from "../api/client"
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 
-export interface SidebarProps {
+interface SidebarProps {
   clusters: Cluster[]
-  reportTypes: ReportType[]
-  reportCounts?: Record<string, number>
-  selectedCluster?: string
-  selectedType?: string
-  isSingleClusterMode?: boolean
-  onSelectCluster?: (cluster: string) => void
-  onSelectType?: (type: string) => void
+  namespaces: string[]
+  hasClusterLevel: boolean
+  risks: NamespaceSummary[]
+  selectedCluster: string
+  selectedNamespaces?: string[]
+  onSelectCluster: (cluster?: string) => void
+  onSelectNamespaces: (namespaces?: string[]) => void
 }
+
+const FILTER_FROM = 8
 
 const DEFAULT_SIDEBAR_WIDTH = 280
 const MIN_SIDEBAR_WIDTH = 220
@@ -56,47 +55,74 @@ function getInitialWidth(): number {
     : DEFAULT_SIDEBAR_WIDTH
 }
 
-function getReportTypeIcon(kindOrName: string) {
-  const lower = kindOrName.toLowerCase()
-  if (lower.includes("vulnerab")) return Bug
-  if (lower.includes("config")) return ClipboardCheck
-  if (lower.includes("secret")) return KeyRound
-  if (lower.includes("infra")) return Cpu
-  if (lower.includes("rbac")) return Users
-  if (lower.includes("sbom")) return Boxes
-  if (lower.includes("complian")) return ShieldCheck
-  return FileText
+interface NavItemProps {
+  label: string
+  icon: LucideIcon
+  selected: boolean
+  collapsed: boolean
+  risk?: NamespaceSummary
+  onClick: () => void
 }
 
-function getReportTypeIconColor(kindOrName: string, isSelected: boolean) {
-  if (isSelected) return "text-primary-foreground"
-  const lower = kindOrName.toLowerCase()
-  if (lower.includes("vulnerab")) return "text-red-500 dark:text-red-400"
-  if (lower.includes("config")) return "text-blue-500 dark:text-blue-400"
-  if (lower.includes("secret")) return "text-amber-500 dark:text-amber-400"
-  if (lower.includes("infra")) return "text-indigo-500 dark:text-indigo-400"
-  if (lower.includes("rbac")) return "text-purple-500 dark:text-purple-400"
-  if (lower.includes("sbom")) return "text-emerald-500 dark:text-emerald-400"
-  if (lower.includes("complian")) return "text-teal-500 dark:text-teal-400"
-  return "text-muted-foreground"
+function NavItem({ label, icon: Icon, selected, collapsed, risk, onClick }: NavItemProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={selected ? "page" : undefined}
+      title={risk ? `${label}: ${risk.critical} critical, ${risk.high} high` : label}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-sm transition-all duration-150",
+        collapsed && "justify-center px-1.5",
+        selected
+          ? "bg-gradient-to-r from-primary to-primary/85 font-medium text-primary-foreground shadow-md shadow-primary/20"
+          : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
+      )}
+    >
+      <span className={cn("shrink-0 rounded-lg p-1.5", selected ? "bg-white/20" : "bg-muted")}>
+        <Icon className={cn("h-3.5 w-3.5", !selected && "text-primary")} />
+      </span>
+      {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{label}</span>}
+      {!collapsed && risk && (
+        <span className="flex shrink-0 gap-1 text-[10px] font-semibold tabular-nums">
+          {RISK_LEVELS.map(({ level, color }) =>
+            risk[level] > 0 ? (
+              <span
+                key={level}
+                className={cn("rounded-full px-1.5 py-0.5", selected ? "bg-white/20" : color)}
+              >
+                {risk[level].toLocaleString()}
+              </span>
+            ) : null,
+          )}
+        </span>
+      )}
+    </button>
+  )
 }
+
+const RISK_LEVELS = [
+  { level: "critical", color: "bg-red-500/10 text-red-600 dark:text-red-400" },
+  { level: "high", color: "bg-orange-500/10 text-orange-600 dark:text-orange-400" },
+] as const
 
 export function Sidebar({
   clusters,
-  reportTypes,
-  reportCounts = {},
+  namespaces,
+  hasClusterLevel,
+  risks,
   selectedCluster,
-  selectedType,
-  isSingleClusterMode = false,
+  selectedNamespaces,
   onSelectCluster,
-  onSelectType,
+  onSelectNamespaces,
 }: SidebarProps) {
+  const isSingleClusterMode = clusters.length <= 1
   const [isDark, setIsDark] = useState(getInitialTheme)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(getInitialWidth)
   const [isResizing, setIsResizing] = useState(false)
-  const [typeFilterQuery, setTypeFilterQuery] = useState("")
+  const [filter, setFilter] = useState("")
   const isDraggingRef = useRef(false)
 
   useEffect(() => {
@@ -171,37 +197,15 @@ export function Sidebar({
     [clusters],
   )
 
-  const sortedReportTypes = useMemo(
-    () =>
-      reportTypes.slice().sort((a, b) => {
-        if (a.namespaced && !b.namespaced) return -1
-        if (!a.namespaced && b.namespaced) return 1
-        return a.name.localeCompare(b.name)
-      }),
-    [reportTypes],
+  const riskByNamespace = new Map(
+    risks.map((risk) => [risk.name || CLUSTER_SCOPED_NAMESPACE, risk]),
   )
-
-  const filteredReportTypes = useMemo(() => {
-    if (!typeFilterQuery.trim()) return sortedReportTypes
-    const q = typeFilterQuery.toLowerCase().trim()
-    return sortedReportTypes.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        (t.kind && t.kind.toLowerCase().includes(q)) ||
-        formatReportTypeName(t.kind || t.name)
-          .toLowerCase()
-          .includes(q),
-    )
-  }, [sortedReportTypes, typeFilterQuery])
-
-  const reportTypeOptions = useMemo(
-    () =>
-      sortedReportTypes.map((t) => ({
-        value: t.name,
-        label: formatReportTypeName(t.kind || t.name),
-      })),
-    [sortedReportTypes],
-  )
+  const shownNamespaces = namespaces.filter((name) => name.includes(filter.trim().toLowerCase()))
+  const isSelected = (name: string) => selectedNamespaces?.includes(name) ?? false
+  const open = (target?: string[]) => {
+    onSelectNamespaces(target)
+    setIsMobileOpen(false)
+  }
 
   const currentClusterObj = clusters.find((c) => c.name === selectedCluster)
   const syncState = currentClusterObj?.syncState || "Cached"
@@ -221,13 +225,10 @@ export function Sidebar({
       {/* Logo Section */}
       <div className="flex h-16 items-center justify-between border-b bg-gradient-to-r from-primary/10 to-purple-500/10 px-4">
         <button
-          onClick={() => {
-            onSelectType?.("")
-            setIsMobileOpen(false)
-          }}
+          onClick={() => open(undefined)}
           className={cn(
             "flex items-center gap-3 rounded-xl text-left outline-none ring-offset-background transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            !selectedType ? "opacity-100" : "hover:opacity-80",
+            !selectedNamespaces ? "opacity-100" : "hover:opacity-80",
           )}
           title="Go to Overview"
         >
@@ -276,34 +277,6 @@ export function Sidebar({
       </div>
 
       <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto p-3">
-        {/* Navigation: Overview Button */}
-        <div>
-          <button
-            onClick={() => {
-              onSelectType?.("")
-              setIsMobileOpen(false)
-            }}
-            className={cn(
-              "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-all duration-200",
-              isCollapsed && "justify-center px-2",
-              !selectedType
-                ? "bg-gradient-to-r from-primary to-primary/85 font-semibold text-primary-foreground shadow-md shadow-primary/20"
-                : "font-medium text-foreground/80 hover:bg-muted/70 hover:text-foreground",
-            )}
-            title={isCollapsed ? "Cluster Overview" : undefined}
-          >
-            <div className={cn("rounded-lg p-1.5", !selectedType ? "bg-white/20" : "bg-muted")}>
-              <LayoutDashboard
-                className={cn(
-                  "h-4 w-4",
-                  !selectedType ? "text-primary-foreground" : "text-primary",
-                )}
-              />
-            </div>
-            {!isCollapsed && <span className="flex-1 truncate text-left">Overview</span>}
-          </button>
-        </div>
-
         {/* Cluster Selection */}
         {!isSingleClusterMode && (
           <div>
@@ -329,144 +302,80 @@ export function Sidebar({
               <Combobox
                 options={clusterOptions}
                 value={selectedCluster}
-                onValueChange={onSelectCluster}
+                onValueChange={(value) => onSelectCluster(value === "all" ? undefined : value)}
                 placeholder="Select cluster..."
               />
             )}
           </div>
         )}
 
-        {/* Report Type Section */}
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <label
-              className={cn(
-                "flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
-                isCollapsed && "w-full justify-center",
-              )}
-            >
-              <Shield className="h-3 w-3" />
-              {!isCollapsed && (
-                <span>
-                  Report Types
-                  <span className="ml-1.5 font-normal text-muted-foreground/70">
-                    ({sortedReportTypes.length})
-                  </span>
-                </span>
-              )}
-            </label>
-          </div>
-
-          {!isCollapsed && (
-            <div className="mb-2">
-              {sortedReportTypes.length > 8 ? (
-                /* When types are many (>8), provide inline search filter */
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    type="text"
-                    className="h-8 w-full rounded-lg border bg-background/80 pl-8 pr-7 text-xs outline-none transition-shadow focus:ring-1 focus:ring-primary/50"
-                    placeholder="Quick search types..."
-                    value={typeFilterQuery}
-                    onChange={(e) => setTypeFilterQuery(e.target.value)}
-                  />
-                  {typeFilterQuery && (
-                    <button
-                      onClick={() => setTypeFilterQuery("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              ) : (
-                /* Compact jump combobox if user prefers dropdown navigation */
-                <Combobox
-                  options={reportTypeOptions}
-                  value={selectedType}
-                  onValueChange={onSelectType}
-                  placeholder="Jump to type..."
-                />
-              )}
-            </div>
+        <nav className="space-y-1">
+          <NavItem
+            label="Overview"
+            icon={LayoutDashboard}
+            selected={!selectedNamespaces}
+            collapsed={isCollapsed}
+            onClick={() => open(undefined)}
+          />
+          {hasClusterLevel && (
+            <NavItem
+              label="Cluster level"
+              icon={Globe}
+              selected={isSelected(CLUSTER_SCOPED_NAMESPACE)}
+              collapsed={isCollapsed}
+              risk={riskByNamespace.get(CLUSTER_SCOPED_NAMESPACE)}
+              onClick={() => open([CLUSTER_SCOPED_NAMESPACE])}
+            />
           )}
+          <NavItem
+            label="All namespaces"
+            icon={Layers}
+            selected={isSelected(ALL_NAMESPACES)}
+            collapsed={isCollapsed}
+            onClick={() => open([ALL_NAMESPACES])}
+          />
+        </nav>
 
-          {/* Report Type List */}
-          <nav className="space-y-1">
-            {filteredReportTypes.map((type) => {
-              const displayName = formatReportTypeName(type.kind || type.name)
-              const count = reportCounts[type.name]
-              const isSelected = selectedType === type.name
-              const IconComponent = getReportTypeIcon(type.kind || type.name)
-              const iconColor = getReportTypeIconColor(type.kind || type.name, isSelected)
-
-              return (
-                <button
-                  key={type.name}
-                  onClick={() => {
-                    onSelectType?.(type.name)
-                    setIsMobileOpen(false)
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs transition-all duration-150",
-                    isCollapsed && "justify-center px-1.5",
-                    isSelected
-                      ? "bg-gradient-to-r from-primary to-primary/85 font-medium text-primary-foreground shadow-sm shadow-primary/20"
-                      : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
-                  )}
-                  title={
-                    isCollapsed
-                      ? `${displayName}${count !== undefined ? ` (${count})` : ""}`
-                      : undefined
-                  }
-                >
-                  <div
-                    className={cn(
-                      "flex-shrink-0 rounded-lg p-1.5 transition-colors",
-                      isSelected ? "bg-white/20" : "bg-muted",
-                    )}
-                  >
-                    <IconComponent className={cn("h-3.5 w-3.5", iconColor)} />
-                  </div>
-                  {!isCollapsed && (
-                    <>
-                      <span className="flex-1 truncate text-left">{displayName}</span>
-                      {count !== undefined && count > 0 && (
-                        <span
-                          className={cn(
-                            "py-0.2 min-w-[20px] flex-shrink-0 rounded-full px-1.5 text-center text-[10px] font-semibold",
-                            isSelected
-                              ? "bg-white/20 text-primary-foreground"
-                              : "bg-primary/10 text-primary",
-                          )}
-                        >
-                          {count > 99 ? "99+" : count}
-                        </span>
-                      )}
-                      {!type.namespaced && (
-                        <span
-                          className={cn(
-                            "py-0.2 rounded px-1 text-[9px] font-semibold uppercase",
-                            isSelected
-                              ? "bg-white/20 text-primary-foreground"
-                              : "bg-muted text-muted-foreground/80",
-                          )}
-                        >
-                          Cluster
-                        </span>
-                      )}
-                    </>
-                  )}
-                </button>
-              )
-            })}
-            {filteredReportTypes.length === 0 && (
-              <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                No matching report types
-              </p>
+        {!isCollapsed && (
+          <div>
+            <h2 className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Folder className="h-3 w-3" />
+              Namespaces
+              <span className="font-normal">({namespaces.length})</span>
+            </h2>
+            {namespaces.length > FILTER_FROM && (
+              <div className="relative mb-2">
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  aria-label="Filter namespaces"
+                  placeholder="Filter namespaces..."
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                  className="h-8 w-full rounded-lg border bg-background/80 pl-8 pr-2 text-xs outline-none transition-shadow focus:ring-1 focus:ring-primary/50"
+                />
+              </div>
             )}
-          </nav>
-        </div>
+            <nav className="space-y-0.5">
+              {shownNamespaces.map((name) => (
+                <NavItem
+                  key={name}
+                  label={name}
+                  icon={Folder}
+                  selected={isSelected(name)}
+                  collapsed={false}
+                  risk={riskByNamespace.get(name)}
+                  onClick={() => open([name])}
+                />
+              ))}
+              {shownNamespaces.length === 0 && (
+                <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                  No namespaces found
+                </p>
+              )}
+            </nav>
+          </div>
+        )}
       </div>
 
       {/* Footer */}

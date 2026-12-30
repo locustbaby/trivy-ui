@@ -3,23 +3,18 @@ import { Dashboard } from "./components/Dashboard"
 import { ErrorBoundary } from "./components/ErrorBoundary"
 import { LoginPage } from "./components/LoginPage"
 import { api, ApiError, type AuthMe } from "./api/client"
-import { SsoLoginPage } from "./components/SsoLoginPage"
-import { invalidateCached } from "./lib/apiCache"
 import { toast } from "./lib/toast"
 import { CustomErrorPage } from "./components/CustomErrorPage"
 import { ToastHost } from "./components/ToastHost"
-import "./App.css"
 
 function App() {
   const [state, setState] = useState<"loading" | "login" | "ready" | "unavailable">("loading")
-  const [username, setUsername] = useState<string>()
-  const [authMode, setAuthMode] = useState<AuthMe["mode"]>("local")
+  const [user, setUser] = useState<AuthMe>()
 
   const checkAuth = useCallback(async () => {
     try {
       const auth = await api.getAuthMe()
-      setUsername(auth.username)
-      setAuthMode(auth.mode)
+      setUser(auth)
       setState(auth.mode === "none" || auth.authenticated ? "ready" : "login")
     } catch (err) {
       setState(err instanceof ApiError && err.status === 503 ? "unavailable" : "login")
@@ -32,7 +27,6 @@ function App() {
 
   useEffect(() => {
     const handleAuthExpired = () => {
-      setUsername(undefined)
       setState("login")
       toast("Your session has expired. Please sign in again.", "info")
     }
@@ -52,6 +46,10 @@ function App() {
     }
   }, [])
 
+  const logout = () => {
+    api.logout().finally(() => setState("login"))
+  }
+
   if (state === "loading") {
     return (
       <>
@@ -65,7 +63,7 @@ function App() {
   if (state === "login") {
     return (
       <>
-        {authMode === "oidc" ? <SsoLoginPage /> : <LoginPage onLogin={checkAuth} />}
+        <LoginPage methods={user?.methods ?? ["password"]} onLogin={checkAuth} />
         <ToastHost />
       </>
     )
@@ -83,16 +81,7 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <Dashboard
-        username={username}
-        onLogout={() => {
-          invalidateCached()
-          api.logout().finally(() => {
-            setUsername(undefined)
-            setState("login")
-          })
-        }}
-      />
+      <Dashboard user={user} onLogout={logout} />
       <ToastHost />
     </ErrorBoundary>
   )

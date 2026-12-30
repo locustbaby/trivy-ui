@@ -53,6 +53,16 @@ export interface ReportRef {
   name: string
 }
 
+export interface ReportListQuery {
+  cluster: string
+  types: string[]
+  namespaces?: string[]
+  search?: string
+  issuesOnly?: boolean
+  page: number
+  pageSize: number
+}
+
 export interface PaginatedResponse<T> {
   total: number
   withVulnerabilities?: number
@@ -69,10 +79,9 @@ export interface SeverityTotals {
   low: number
 }
 
-export interface TypeBreakdown {
+export interface TypeBreakdown extends SeverityTotals {
   scanned: number
   failed: number
-  critical: number
 }
 
 export interface WorkloadSummary {
@@ -178,6 +187,14 @@ export interface AuthMe {
   methods?: string[]
   username?: string
   groups?: string[]
+  permissions?: Permission[]
+}
+
+export interface Permission {
+  cluster: string
+  namespace: string
+  reportType: string
+  effect: "allow" | "deny"
 }
 
 async function sendAuth<T>(url: string, body?: unknown): Promise<T> {
@@ -240,11 +257,15 @@ export const api = {
 
   logout: () => sendAuth<void>("/api/v1/auth/logout"),
 
-  getOverview: (cluster?: string, signal?: AbortSignal): Promise<ClusterOverview> => {
-    const url = cluster
-      ? `/api/v1/overview?cluster=${encodeURIComponent(cluster)}`
-      : "/api/v1/overview"
-    return fetchApi<ClusterOverview>(url, signal)
+  getOverview: (
+    cluster?: string,
+    namespaces?: string[],
+    signal?: AbortSignal,
+  ): Promise<ClusterOverview> => {
+    const params = new URLSearchParams()
+    if (cluster) params.set("cluster", cluster)
+    if (namespaces?.length) params.set("namespace", namespaces.join(","))
+    return fetchApi<ClusterOverview>(`/api/v1/overview?${params}`, signal)
   },
 
   getOverviewTrends: (
@@ -261,8 +282,11 @@ export const api = {
     return fetchApi<Cluster[]>("/api/v1/clusters", signal)
   },
 
-  getNamespacesByCluster: (cluster: string): Promise<Namespace[]> => {
-    return fetchApi<Namespace[]>(`/api/v1/clusters/${encodeURIComponent(cluster)}/namespaces`)
+  getNamespaces: (cluster: string, signal?: AbortSignal): Promise<Namespace[]> => {
+    return fetchApi<Namespace[]>(
+      `/api/v1/clusters/${encodeURIComponent(cluster)}/namespaces`,
+      signal,
+    )
   },
 
   getTypes: (cluster?: string, signal?: AbortSignal): Promise<ReportType[]> => {
@@ -270,26 +294,21 @@ export const api = {
     return fetchApi<ReportType[]>(`/api/v1/report-types${query}`, signal)
   },
 
-  getReportsByType: (
-    typeName: string,
-    page?: number,
-    pageSize?: number,
-    cluster?: string,
-    namespace?: string,
-    search?: string,
-    onlyVulnerable?: boolean,
+  getReports: (
+    query: ReportListQuery,
     signal?: AbortSignal,
   ): Promise<PaginatedResponse<Report>> => {
-    const params = new URLSearchParams()
-    if (page) params.set("page", page.toString())
-    if (pageSize) params.set("pageSize", pageSize.toString())
-    if (cluster) params.set("cluster", cluster)
-    if (namespace) params.set("namespace", namespace)
-    if (search) params.set("search", search)
-    if (onlyVulnerable !== undefined) params.set("onlyVulnerable", onlyVulnerable.toString())
-    const query = params.toString()
-    const url = `/api/v1/reports?type=${encodeURIComponent(typeName)}${query ? `&${query}` : ""}`
-    return fetchApi<PaginatedResponse<Report>>(url, signal)
+    const params = new URLSearchParams({
+      type: query.types.join(","),
+      cluster: query.cluster,
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+      sort: "severity",
+    })
+    if (query.namespaces?.length) params.set("namespace", query.namespaces.join(","))
+    if (query.search) params.set("search", query.search)
+    if (query.issuesOnly) params.set("onlyVulnerable", "true")
+    return fetchApi<PaginatedResponse<Report>>(`/api/v1/reports?${params}`, signal)
   },
 
   getReportDetails: (

@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { api, ApiError, type Report } from "../api/client"
 import { Button } from "./ui/button"
+import { TypeIcon } from "./ui/type-icon"
 import { X, Loader2, Check, Share2 } from "lucide-react"
 import { ReportInfoCard } from "./reports/ReportInfoCard"
 import { SummaryCard } from "./reports/SummaryCard"
 import { VulnerabilitySection, type Vulnerability } from "./reports/VulnerabilitySection"
 import { ChecksSection, type Check as ReportCheck } from "./reports/ChecksSection"
-import { formatReportTypeName } from "../lib/utils"
+import { reportTypeStyle } from "../lib/reportTypes"
 import { toast } from "../lib/toast"
 
 const DETAIL_REFRESH_INTERVAL = 15000
@@ -167,8 +168,6 @@ export function ReportDetails({
     }
   }, [shareUrl])
 
-  const displayTypeName = formatReportTypeName(typeName)
-
   // Memoized data extraction
   const reportData = useMemo<JsonObject | null>(() => {
     if (!report?.data || typeof report.data !== "object") return null
@@ -259,23 +258,11 @@ export function ReportDetails({
         {/* Header */}
         <div className="flex items-center justify-between border-b bg-gradient-to-r from-card to-muted/30 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex-shrink-0 rounded-lg bg-primary/10 p-1.5">
-              <svg
-                className="h-4 w-4 text-primary"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                />
-              </svg>
-            </div>
+            <TypeIcon type={typeName} />
             <div className="min-w-0">
-              <h2 className="text-base font-semibold leading-tight">{displayTypeName}</h2>
+              <h2 className="text-base font-semibold leading-tight">
+                {reportTypeStyle(typeName).title}
+              </h2>
               <p className="max-w-[400px] truncate text-xs text-muted-foreground">{reportName}</p>
             </div>
           </div>
