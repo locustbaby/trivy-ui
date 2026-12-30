@@ -455,3 +455,66 @@ func TestNamespacesWithReports(t *testing.T) {
 		}
 	}
 }
+
+func TestListReports_SeveralTypesTogether(t *testing.T) {
+	report := func(kind, name string, critical int) Report {
+		return Report{Type: kind, Cluster: "prod", Namespace: "team-a", Name: name, Data: map[string]interface{}{
+			"summary": map[string]interface{}{"criticalCount": critical},
+		}}
+	}
+	cache := &stubCacheService{reports: map[string][]Report{
+		"vulns":   {report("vulns", "a", 1), report("vulns", "b", 5)},
+		"configs": {report("configs", "c", 3)},
+		"secrets": {report("secrets", "d", 9)},
+	}}
+	result := NewQueryService(cache).ListReports(ReportQuery{Type: "configs, vulns,vulns", SortBySeverity: true})
+	var names string
+	for _, item := range result.Items {
+		names += item.Name
+	}
+	if names != "bca" || result.Total != 3 {
+		t.Fatalf("got %q of %d, want bca of 3", names, result.Total)
+	}
+	if refIndexCacheKey(ReportQuery{Type: "a,b"}, 1) != refIndexCacheKey(ReportQuery{Type: "b,a"}, 1) {
+		t.Fatal("the order of types should not matter")
+	}
+}
+
+func TestOverviewOfNamespace(t *testing.T) {
+	item := func(kind, namespace string, critical, medium int) Report {
+		return Report{Type: kind, Cluster: "prod", Namespace: namespace, Name: "r", Data: map[string]interface{}{
+			"summary": map[string]interface{}{"criticalCount": critical, "mediumCount": medium},
+		}}
+	}
+	cache := &reportItemsCache{items: map[string]interface{}{
+		reportKey("prod", "team-a", "vulns", "r"):   item("vulns", "team-a", 1, 2),
+		reportKey("prod", "team-a", "configs", "r"): item("configs", "team-a", 0, 0),
+		reportKey("prod", "team-b", "vulns", "r"):   item("vulns", "team-b", 4, 8),
+		reportKey("prod", "", "clustervulns", "r"):  item("clustervulns", "", 16, 32),
+	}}
+	h := NewHandler(nil, cache, nil, NewQueryService(cache), nil, nil, nil)
+	all := auth.UnrestrictedScope()
+	onlyB := auth.NewScopeSnapshot([]auth.ScopeRule{{Cluster: "prod", Namespaces: []string{"team-b"}}})
+	for _, tc := range []struct {
+		namespace        string
+		user             auth.ScopeSnapshot
+		reports          int
+		critical, medium int
+	}{
+		{"", all, 4, 21, 42},
+		{"team-a", all, 2, 1, 2},
+		{"team-a,team-b", all, 3, 5, 10},
+		{auth.ClusterScopedNamespace, all, 1, 16, 32},
+		{"team-a", onlyB, 0, 0, 0},
+		{"team-a,team-b", onlyB, 1, 4, 8},
+	} {
+		got := h.getOverviewForScope(overviewFilter{cluster: "prod", namespace: tc.namespace}, auth.NewAccessSnapshot(tc.user, all))
+		var medium int
+		for _, breakdown := range got.ScanTypesBreakdown {
+			medium += breakdown.Medium
+		}
+		if got.TotalReports != tc.reports || got.SeverityTotals.Critical != tc.critical || medium != tc.medium {
+			t.Errorf("%q: reports=%d critical=%d medium=%d", tc.namespace, got.TotalReports, got.SeverityTotals.Critical, medium)
+		}
+	}
+}
