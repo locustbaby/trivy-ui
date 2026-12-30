@@ -97,6 +97,7 @@ jobs:
         working-directory: trivy-dashboard
         run: |
           npm ci
+          npm run format:check
           npm run lint
           npm audit --audit-level=high || true
           npm run build

@@ -5,9 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function formatReportTypeName(name: string): string {
-  let formatted = name.replace(/Report$/i, "")
-  formatted = formatted.replace(/([a-z])([A-Z])/g, "$1 $2")
-  formatted = formatted.replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-  return formatted.trim()
+const RELATIVE_TIME = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "narrow" })
+
+export function timeAgo(value: string): string {
+  const minutes = Math.round((new Date(value).getTime() - Date.now()) / 60_000)
+  if (minutes > -60) return RELATIVE_TIME.format(minutes, "minute")
+  if (minutes > -24 * 60) return RELATIVE_TIME.format(Math.round(minutes / 60), "hour")
+  return RELATIVE_TIME.format(Math.round(minutes / 1440), "day")
 }

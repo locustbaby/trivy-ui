@@ -1,0 +1,97 @@
+import { useCallback, useMemo } from "react"
+import { useSearchParams } from "react-router-dom"
+import { CLUSTER_SCOPED_NAMESPACE, type ReportRef } from "../api/client"
+
+export const ALL_NAMESPACES = "*"
+
+/** The page is described by the URL alone, so every view can be shared as a link. */
+export interface View {
+  cluster?: string
+  /** Absent on the overview, ["*"] for all namespaces, ["_"] for cluster-level reports. */
+  namespaces?: string[]
+  /** Empty when all types are shown together. */
+  types: string[]
+  search: string
+  issuesOnly: boolean
+  report?: ReportRef
+}
+
+type ViewUpdate = Partial<Omit<View, "report">> & { report?: ReportRef | null }
+
+const split = (value: string | null) => value?.split(",").filter(Boolean) ?? []
+
+function readView(params: URLSearchParams): View {
+  const cluster = params.get("cluster") ?? undefined
+  const reportName = params.get("report")
+  const types = split(params.get("type"))
+  // Links made before namespaces became the main view have a type without a
+  // namespace, and no separate type for the open report.
+  const reportType = params.get("reportType") ?? types[0]
+  let namespaces = split(params.get("namespace"))
+  if (namespaces.length === 0 && types.length > 0) {
+    namespaces = [types[0].startsWith("cluster") ? CLUSTER_SCOPED_NAMESPACE : ALL_NAMESPACES]
+  }
+  const reportNamespace = params.get("reportNamespace") ?? namespaces[0] ?? ""
+  return {
+    cluster,
+    namespaces: namespaces.length > 0 ? namespaces : undefined,
+    types,
+    search: params.get("search") ?? "",
+    issuesOnly: params.get("showAll") === "false",
+    report:
+      cluster && reportName && reportType
+        ? {
+            cluster,
+            type: reportType,
+            namespace: reportNamespace === CLUSTER_SCOPED_NAMESPACE ? "" : reportNamespace,
+            name: reportName,
+          }
+        : undefined,
+  }
+}
+
+function writeView(view: View): URLSearchParams {
+  const params = new URLSearchParams()
+  const set = (key: string, value: string | undefined) => value && params.set(key, value)
+  set("cluster", view.cluster)
+  set("namespace", view.namespaces?.join(","))
+  set("type", view.types.join(","))
+  set("search", view.search)
+  set("showAll", view.issuesOnly ? "false" : undefined)
+  if (view.report) {
+    set("reportType", view.report.type)
+    set("reportNamespace", view.report.namespace || CLUSTER_SCOPED_NAMESPACE)
+    set("report", view.report.name)
+  }
+  return params
+}
+
+export function reportLink(report: ReportRef): string {
+  const url = new URL(window.location.href)
+  url.search = writeView({
+    cluster: report.cluster,
+    namespaces: [report.namespace || CLUSTER_SCOPED_NAMESPACE],
+    types: [],
+    search: "",
+    issuesOnly: false,
+    report,
+  }).toString()
+  return url.toString()
+}
+
+export function useView() {
+  const [params, setParams] = useSearchParams()
+  const view = useMemo(() => readView(params), [params])
+
+  const update = useCallback(
+    (change: ViewUpdate, options?: { replace?: boolean }) => {
+      setParams((current) => {
+        const { report, ...rest } = change
+        const next = { ...readView(current), ...rest }
+        return writeView(report === undefined ? next : { ...next, report: report ?? undefined })
+      }, options)
+    },
+    [setParams],
+  )
+  return { view, update }
+}

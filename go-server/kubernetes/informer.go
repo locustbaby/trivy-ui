@@ -194,6 +194,13 @@ func stripLargeFields(obj interface{}) (interface{}, error) {
 		return obj, nil
 	}
 
+	if report, ok := complianceReport(u.Object); ok {
+		u.Object["report"] = report
+		delete(u.Object, "spec")
+		delete(u.Object, "status")
+		return u, nil
+	}
+
 	if reportObj, hasReport := u.Object["report"].(map[string]interface{}); hasReport {
 		stripped := make(map[string]interface{})
 		for _, key := range []string{"summary", "artifact", "scanner", "registry", "updateTimestamp"} {

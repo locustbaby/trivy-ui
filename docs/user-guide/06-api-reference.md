@@ -15,7 +15,7 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | Method | Path | Description | Access Level |
 |--------|------|-------------|--------------|
 | `GET` | `/api/v1/clusters` | List accessible clusters in the fleet | Public / Scoped |
-| `GET` | `/api/v1/clusters/{cluster}/namespaces` | List accessible namespaces for a cluster | Public / Scoped |
+| `GET` | `/api/v1/clusters/{cluster}/namespaces` | List accessible namespaces for a cluster. Without permission to list namespaces, those that have reports | Public / Scoped |
 | `GET` | `/api/v1/report-types` | List discovered Trivy Operator report types | Public / Scoped |
 | `GET` | `/api/v1/reports` | List reports matching filter criteria (paginated) | Public / Scoped |
 | `GET` | `/api/v1/reports/{cluster}/{type}/{namespace}/{name}` | Get complete report details (on-demand K8s query) | Public / Scoped |
@@ -24,7 +24,7 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `GET` | `/api/v1/auth/oidc/login` | Redirect to the identity provider; `returnTo` is a local path | Public |
 | `GET` | `/api/v1/auth/oidc/callback` | Finish single sign-on | Public |
 | `POST` | `/api/v1/auth/logout` | Invalidate current session and clear cookie | Authenticated |
-| `GET` | `/api/v1/auth/me` | Return current user profile, roles, and scopes | Public |
+| `GET` | `/api/v1/auth/me` | Return the current user, groups and the access rules that apply | Public |
 | `GET` | `/healthz` | Liveness health check | Public |
 | `GET` | `/readyz` | Readiness health check (ready after initial K8s sync) | Public |
 
@@ -47,6 +47,7 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `onlyVulnerable` | `boolean` | When `true`, filters out clean reports with zero findings | `?onlyVulnerable=true` |
 | `page` | `integer` | Page number (1-indexed, default: `1`) | `?page=2` |
 | `pageSize` | `integer` | Number of items per page (default: `20`, max: `100`) | `?pageSize=50` |
+| `sort` | `string` | `severity` puts the most severe reports first. Default: by namespace and name | `?sort=severity` |
 
 ---
 

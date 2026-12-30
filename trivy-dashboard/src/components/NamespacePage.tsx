@@ -1,0 +1,129 @@
+import { useEffect, useState, type ReactNode } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { AlertTriangle } from "lucide-react"
+import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
+import { queries } from "../lib/queries"
+import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
+import { cn } from "../lib/utils"
+import { ReportsList } from "./ReportsList"
+import { TypeFilter } from "./TypeFilter"
+import { Button } from "./ui/button"
+import { PageHeader } from "./ui/page-header"
+import { SearchInput } from "./ui/search-input"
+import { EmptyState, LoadingState } from "./ui/state"
+
+const SEARCH_DELAY = 300
+
+interface NamespacePageProps {
+  cluster: string
+  namespaces: string[]
+  view: View
+  notice: ReactNode
+  reportTypes: ReportType[]
+  loading: boolean
+  onUpdate: ReturnType<typeof useView>["update"]
+}
+
+function pageTitle(namespaces: string[]): string {
+  if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
+  if (namespaces[0] === CLUSTER_SCOPED_NAMESPACE) return "Cluster level"
+  return namespaces.length > 3 ? `${namespaces.length} namespaces` : namespaces.join(", ")
+}
+
+export function NamespacePage({
+  cluster,
+  namespaces,
+  view,
+  notice,
+  reportTypes,
+  loading,
+  onUpdate,
+}: NamespacePageProps) {
+  const clusterLevel = namespaces[0] === CLUSTER_SCOPED_NAMESPACE
+  const everywhere = namespaces[0] === ALL_NAMESPACES
+  const [typed, setTyped] = useState({ search: view.search, from: view.search })
+  // Text from the URL wins after navigation, such as the back button.
+  const search = typed.from === view.search ? typed.search : view.search
+  const setSearch = (value: string) => setTyped({ search: value, from: view.search })
+
+  // The types of the last place stay until those of the next one are known.
+  const stats = useQuery({
+    ...queries.overview(cluster, everywhere ? undefined : namespaces),
+    placeholderData: keepPreviousData,
+  })
+
+  useEffect(() => {
+    if (search === view.search) return
+    const timer = window.setTimeout(() => onUpdate({ search }, { replace: true }), SEARCH_DELAY)
+    return () => window.clearTimeout(timer)
+  }, [search, view.search, onUpdate])
+
+  // The operator installs every report type, also those whose scan is turned off.
+  const reported = stats.data?.scan_types_breakdown
+  const usedTypes = reportTypes.filter(({ name }) =>
+    reported ? reported[name] || view.types.includes(name) : stats.isError,
+  )
+  const knownTypes = reportTypes.map((type) => type.name)
+  const selectedTypes = view.types.filter((type) => knownTypes.includes(type))
+  const shownTypes = selectedTypes.length > 0 ? selectedTypes : knownTypes
+
+  if (loading) return <LoadingState />
+
+  return (
+    <>
+      <PageHeader title={pageTitle(namespaces)}>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          {notice}
+          <SearchInput
+            label="Search reports"
+            value={search}
+            onChange={setSearch}
+            className="min-w-0 flex-1 sm:w-64"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            aria-pressed={view.issuesOnly}
+            onClick={() => onUpdate({ issuesOnly: !view.issuesOnly })}
+            className={cn(
+              "gap-2 rounded-xl bg-card shadow-sm",
+              view.issuesOnly &&
+                "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400",
+            )}
+          >
+            <AlertTriangle
+              className={cn(
+                "h-4 w-4",
+                view.issuesOnly ? "text-amber-500" : "text-muted-foreground",
+              )}
+            />
+            Issues only
+          </Button>
+        </div>
+      </PageHeader>
+
+      <TypeFilter
+        types={usedTypes}
+        stats={everywhere || stats.isPlaceholderData ? undefined : reported}
+        selected={selectedTypes}
+        onChange={(types) => onUpdate({ types })}
+      />
+
+      {shownTypes.length === 0 ? (
+        <EmptyState>No report types found</EmptyState>
+      ) : (
+        <ReportsList
+          query={{
+            cluster,
+            types: shownTypes,
+            namespaces: everywhere || clusterLevel ? undefined : namespaces,
+            search: view.search,
+            issuesOnly: view.issuesOnly,
+          }}
+          showNamespace={everywhere || namespaces.length > 1}
+          onSelectReport={(report) => onUpdate({ report })}
+        />
+      )}
+    </>
+  )
+}

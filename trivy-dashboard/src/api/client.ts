@@ -1,6 +1,4 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  ""
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ""
 
 export interface ApiResponse<T> {
   code: number
@@ -55,6 +53,16 @@ export interface ReportRef {
   name: string
 }
 
+export interface ReportListQuery {
+  cluster: string
+  types: string[]
+  namespaces?: string[]
+  search?: string
+  issuesOnly?: boolean
+  page: number
+  pageSize: number
+}
+
 export interface PaginatedResponse<T> {
   total: number
   withVulnerabilities?: number
@@ -71,10 +79,11 @@ export interface SeverityTotals {
   low: number
 }
 
-export interface TypeBreakdown {
+export interface TypeBreakdown extends SeverityTotals {
   scanned: number
   failed: number
-  critical: number
+  /** Reports that count findings by severity; an SBOM does not. */
+  rated: number
 }
 
 export interface WorkloadSummary {
@@ -185,10 +194,20 @@ async function fetchApi<T>(url: string, signal?: AbortSignal): Promise<T> {
     } else if (response.status === 503) {
       window.dispatchEvent(new CustomEvent("trivy-ui:service-unavailable"))
     }
-    throw new ApiError(response.status, result?.message || `HTTP error! status: ${response.status}`, result?.error?.type, result?.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result?.message || `HTTP error! status: ${response.status}`,
+      result?.error?.type,
+      result?.error?.requestId,
+    )
   }
   if (!result || result.code !== 0) {
-    throw new ApiError(response.status, result?.message || `HTTP error! status: ${response.status}`, result?.error?.type, result?.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result?.message || `HTTP error! status: ${response.status}`,
+      result?.error?.type,
+      result?.error?.requestId,
+    )
   }
   return result.data as T
 }
@@ -201,6 +220,14 @@ export interface AuthMe {
   methods?: string[]
   username?: string
   groups?: string[]
+  permissions?: Permission[]
+}
+
+export interface Permission {
+  cluster: string
+  namespace: string
+  reportType: string
+  effect: "allow" | "deny"
 }
 
 async function sendAuth<T>(url: string, body?: unknown): Promise<T> {
@@ -217,33 +244,68 @@ async function sendAuth<T>(url: string, body?: unknown): Promise<T> {
     } else if (response.status === 503) {
       window.dispatchEvent(new CustomEvent("trivy-ui:service-unavailable"))
     }
-    throw new ApiError(response.status, result.message || `HTTP error! status: ${response.status}`, result.error?.type, result.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result.message || `HTTP error! status: ${response.status}`,
+      result.error?.type,
+      result.error?.requestId,
+    )
   }
   return result.data as T
 }
 
 export const api = {
   getAuthMe: async (): Promise<AuthMe> => {
-    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, { credentials: "include", cache: "no-store" })
-    const result: ApiResponse<AuthMe> = await response.json().catch(() => ({ message: "Request failed" }))
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+      credentials: "include",
+      cache: "no-store",
+    })
+    const result: ApiResponse<AuthMe> = await response
+      .json()
+      .catch(() => ({ message: "Request failed" }))
     if (!response.ok && response.status !== 401) {
-      throw new ApiError(response.status, result.message || `HTTP error! status: ${response.status}`, result.error?.type, result.error?.requestId)
+      throw new ApiError(
+        response.status,
+        result.message || `HTTP error! status: ${response.status}`,
+        result.error?.type,
+        result.error?.requestId,
+      )
     }
-    return result.data || { enabled: true, mode: "local", authenticated: false, provider: "local", methods: ["password"] }
+    return (
+      result.data || {
+        enabled: true,
+        mode: "local",
+        authenticated: false,
+        provider: "local",
+        methods: ["password"],
+      }
+    )
   },
 
-  login: (username: string, password: string) => sendAuth<{ username: string }>("/api/v1/auth/login", { username, password }),
+  login: (username: string, password: string) =>
+    sendAuth<{ username: string }>("/api/v1/auth/login", { username, password }),
 
-  oidcLoginUrl: (returnTo: string) => `${API_BASE_URL}/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`,
+  oidcLoginUrl: (returnTo: string) =>
+    `${API_BASE_URL}/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`,
 
   logout: () => sendAuth<void>("/api/v1/auth/logout"),
 
-  getOverview: (cluster?: string, signal?: AbortSignal): Promise<ClusterOverview> => {
-    const url = cluster ? `/api/v1/overview?cluster=${encodeURIComponent(cluster)}` : "/api/v1/overview"
-    return fetchApi<ClusterOverview>(url, signal)
+  getOverview: (
+    cluster?: string,
+    namespaces?: string[],
+    signal?: AbortSignal,
+  ): Promise<ClusterOverview> => {
+    const params = new URLSearchParams()
+    if (cluster) params.set("cluster", cluster)
+    if (namespaces?.length) params.set("namespace", namespaces.join(","))
+    return fetchApi<ClusterOverview>(`/api/v1/overview?${params}`, signal)
   },
 
-  getOverviewTrends: (cluster?: string, days: number = 30, signal?: AbortSignal): Promise<TrendRecord[]> => {
+  getOverviewTrends: (
+    cluster?: string,
+    days: number = 30,
+    signal?: AbortSignal,
+  ): Promise<TrendRecord[]> => {
     let url = `/api/v1/overview/trends?days=${days}`
     if (cluster) url += `&cluster=${encodeURIComponent(cluster)}`
     return fetchApi<TrendRecord[]>(url, signal)
@@ -253,8 +315,11 @@ export const api = {
     return fetchApi<Cluster[]>("/api/v1/clusters", signal)
   },
 
-  getNamespacesByCluster: (cluster: string): Promise<Namespace[]> => {
-    return fetchApi<Namespace[]>(`/api/v1/clusters/${encodeURIComponent(cluster)}/namespaces`)
+  getNamespaces: (cluster: string, signal?: AbortSignal): Promise<Namespace[]> => {
+    return fetchApi<Namespace[]>(
+      `/api/v1/clusters/${encodeURIComponent(cluster)}/namespaces`,
+      signal,
+    )
   },
 
   getTypes: (cluster?: string, signal?: AbortSignal): Promise<ReportType[]> => {
@@ -262,26 +327,21 @@ export const api = {
     return fetchApi<ReportType[]>(`/api/v1/report-types${query}`, signal)
   },
 
-  getReportsByType: (
-    typeName: string,
-    page?: number,
-    pageSize?: number,
-    cluster?: string,
-    namespace?: string,
-    search?: string,
-    onlyVulnerable?: boolean,
-    signal?: AbortSignal
+  getReports: (
+    query: ReportListQuery,
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<Report>> => {
-    const params = new URLSearchParams()
-    if (page) params.set("page", page.toString())
-    if (pageSize) params.set("pageSize", pageSize.toString())
-    if (cluster) params.set("cluster", cluster)
-    if (namespace) params.set("namespace", namespace)
-    if (search) params.set("search", search)
-    if (onlyVulnerable !== undefined) params.set("onlyVulnerable", onlyVulnerable.toString())
-    const query = params.toString()
-    const url = `/api/v1/reports?type=${encodeURIComponent(typeName)}${query ? `&${query}` : ""}`
-    return fetchApi<PaginatedResponse<Report>>(url, signal)
+    const params = new URLSearchParams({
+      type: query.types.join(","),
+      cluster: query.cluster,
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+      sort: "severity",
+    })
+    if (query.namespaces?.length) params.set("namespace", query.namespaces.join(","))
+    if (query.search) params.set("search", query.search)
+    if (query.issuesOnly) params.set("onlyVulnerable", "true")
+    return fetchApi<PaginatedResponse<Report>>(`/api/v1/reports?${params}`, signal)
   },
 
   getReportDetails: (
@@ -289,7 +349,7 @@ export const api = {
     namespace: string,
     typeName: string,
     reportName: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<Report> => {
     const namespaceSegment = namespace || CLUSTER_SCOPED_NAMESPACE
     const url = `/api/v1/reports/${encodeURIComponent(cluster)}/${encodeURIComponent(typeName)}/${encodeURIComponent(namespaceSegment)}/${encodeURIComponent(reportName)}`

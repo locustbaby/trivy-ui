@@ -32,6 +32,7 @@ type ScopeRule struct {
 // ScopeSnapshot is an immutable set of permissions. The zero value allows nothing.
 type ScopeSnapshot struct {
 	Fingerprint string
+	Permissions []permission
 
 	enforcer     *casbin.Enforcer
 	namespaces   []string

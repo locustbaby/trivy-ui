@@ -16,14 +16,35 @@ import (
 )
 
 type ReportQuery struct {
-	Type           string
+	Type           string // one type, or several separated by commas
 	Cluster        string
 	Namespaces     []string
 	Search         string
 	OnlyVulnerable bool
+	SortBySeverity bool
 	Page           int
 	PageSize       int
 	Access         auth.AccessSnapshot
+}
+
+func (q ReportQuery) types() []string {
+	var types []string
+	for _, name := range strings.Split(q.Type, ",") {
+		types = append(types, strings.TrimSpace(name))
+	}
+	return normalizeQueryValues(types)
+}
+
+// version changes whenever a report of one of the types changes.
+func (q ReportQuery) version() uint64 {
+	if q.Cluster == "" {
+		return getTypeVersion("", "")
+	}
+	var version uint64
+	for _, name := range q.types() {
+		version += getTypeVersion(q.Cluster, name)
+	}
+	return version
 }
 
 type QueryResult struct {
@@ -230,20 +251,20 @@ func (s *queryServiceImpl) ListReportsContext(ctx context.Context, q ReportQuery
 	}
 
 	for attempt := 0; attempt < 2; attempt++ {
-		generation := getTypeVersion(q.Cluster, q.Type)
+		generation := q.version()
 		cacheKey := refIndexCacheKey(q, generation)
 		index := s.resolveIndex(ctx, q, cacheKey, generation)
 		if ctx.Err() != nil {
 			return QueryResult{}
 		}
-		if index.Generation != generation || getTypeVersion(q.Cluster, q.Type) != generation {
+		if index.Generation != generation || q.version() != generation {
 			queryResultCache.Delete(cacheKey)
 			continue
 		}
 
 		pageRefs := paginateRefs(index.Refs, q.Page, q.PageSize)
 		items, missing := s.cache.GetReportsByRefs(pageRefs)
-		if missing > 0 || !itemsCanRead(items, q.Access) || getTypeVersion(q.Cluster, q.Type) != generation {
+		if missing > 0 || !itemsCanRead(items, q.Access) || q.version() != generation {
 			queryResultCache.Delete(cacheKey)
 			continue
 		}
@@ -285,14 +306,17 @@ func (s *queryServiceImpl) resolveIndex(ctx context.Context, q ReportQuery, cach
 
 	index := s.buildIndex(q, generation)
 	flight.index = index
-	if index.Generation == getTypeVersion(q.Cluster, q.Type) {
+	if index.Generation == q.version() {
 		queryResultCache.Store(cacheKey, index)
 	}
 	return index
 }
 
 func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRefIndex {
-	rawReports := s.cache.GetRawReportsByType(q.Type, q.Cluster, q.Namespaces)
+	var rawReports []Report
+	for _, name := range q.types() {
+		rawReports = append(rawReports, s.cache.GetRawReportsByType(name, q.Cluster, q.Namespaces)...)
+	}
 	filteredReports := make([]Report, 0, len(rawReports))
 	searchLower := strings.ToLower(q.Search)
 	withVuln := 0
@@ -314,9 +338,13 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 		}
 	}
 
-	sort.Slice(filteredReports, func(i, j int) bool {
-		return filteredReports[i].SortKey < filteredReports[j].SortKey
-	})
+	if q.SortBySeverity {
+		sortBySeverity(filteredReports)
+	} else {
+		sort.Slice(filteredReports, func(i, j int) bool {
+			return filteredReports[i].SortKey < filteredReports[j].SortKey
+		})
+	}
 	refs := make([]ReportRef, len(filteredReports))
 	for i, report := range filteredReports {
 		refs[i] = report.Ref
@@ -329,21 +357,46 @@ func (s *queryServiceImpl) buildIndex(q ReportQuery, generation uint64) SortedRe
 	}
 }
 
+func sortBySeverity(reports []Report) {
+	type ranked struct {
+		report Report
+		counts [4]int
+	}
+	ranking := make([]ranked, len(reports))
+	for i, report := range reports {
+		critical, high, medium, low := extractSummaryCounts(report)
+		ranking[i] = ranked{report: report, counts: [4]int{critical, high, medium, low}}
+	}
+	sort.Slice(ranking, func(i, j int) bool {
+		for level, count := range ranking[i].counts {
+			if other := ranking[j].counts[level]; count != other {
+				return count > other
+			}
+		}
+		return ranking[i].report.SortKey < ranking[j].report.SortKey
+	})
+	for i := range ranking {
+		reports[i] = ranking[i].report
+	}
+}
+
 func refIndexCacheKey(q ReportQuery, generation uint64) string {
 	payload := struct {
-		Type           string   `json:"type"`
+		Types          []string `json:"types"`
 		Cluster        string   `json:"cluster"`
 		Namespaces     []string `json:"namespaces"`
 		Search         string   `json:"search"`
 		OnlyVulnerable bool     `json:"onlyVulnerable"`
+		SortBySeverity bool     `json:"sortBySeverity"`
 		Access         string   `json:"access"`
 		Generation     uint64   `json:"generation"`
 	}{
-		Type:           q.Type,
+		Types:          q.types(),
 		Cluster:        q.Cluster,
 		Namespaces:     normalizeQueryValues(q.Namespaces),
 		Search:         strings.ToLower(q.Search),
 		OnlyVulnerable: q.OnlyVulnerable,
+		SortBySeverity: q.SortBySeverity,
 		Access:         q.Access.Fingerprint,
 		Generation:     generation,
 	}

@@ -1,3 +1,6 @@
+import type { SeverityTotals } from "../api/client"
+import { cn } from "./utils"
+
 export type Severity = "critical" | "high" | "medium" | "low" | "unknown"
 
 export function getSeverityColor(severity: string): string {
@@ -12,21 +15,6 @@ export function getSeverityColor(severity: string): string {
       return "text-blue-600 dark:text-blue-400"
     default:
       return "text-gray-600 dark:text-gray-400"
-  }
-}
-
-export function getSeverityBgColor(severity: string): string {
-  switch (severity?.toLowerCase()) {
-    case "critical":
-      return "bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/50"
-    case "high":
-      return "bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900/50"
-    case "medium":
-      return "bg-yellow-50 dark:bg-yellow-950/30 border-yellow-200 dark:border-yellow-900/50"
-    case "low":
-      return "bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/50"
-    default:
-      return "bg-gray-50 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800"
   }
 }
 
@@ -82,4 +70,14 @@ export interface SeverityCounts {
 export function hasSeverityIssues(counts: SeverityCounts | null): boolean {
   if (!counts) return false
   return counts.critical > 0 || counts.high > 0 || counts.medium > 0 || counts.low > 0
+}
+
+export type FindingSeverity = keyof SeverityTotals
+
+export const SEVERITIES: FindingSeverity[] = ["critical", "high", "medium", "low"]
+
+/** Narrow screens keep the two severities that decide what to open first. */
+export function severityColumn(severity: FindingSeverity): string {
+  const visible = severity === "critical" || severity === "high" ? "" : "hidden md:block"
+  return cn("w-12 shrink-0 text-center", visible)
 }

@@ -33,7 +33,7 @@ belong in `auth.yaml` scopes.
 | 🔐 [**02. Authentication & Access Control**](02-authentication-and-access-control.md) | Password hashing, `auth.yaml` scopes, Web UI login experience, and API access |
 | 🌐 [**03. Multi-Cluster Collection**](03-multi-cluster-collection.md) | Multi-cluster kubeconfig secrets, Fleet Hub cross-cluster overview, and cluster switching |
 | 🛠️ [**04. Operations & Troubleshooting**](04-operations-and-troubleshooting.md) | 401 Unauthorized troubleshooting, network connectivity, proxy routing, and access logs |
-| 📊 [**05. Dashboard Features & Navigation**](05-dashboard-features-and-navigation.md) | Resizable sidebar, Aqua semantic icons, 30-day trends, report filtering, and detail drawers |
+| 📊 [**05. Dashboard Features & Navigation**](05-dashboard-features-and-navigation.md) | Overview, reports by namespace, filters, report types and report details |
 | 🔌 [**06. API Reference & Error Codes**](06-api-reference.md) | REST API endpoints, query filters, JSON error schema, and cURL examples |
 
 ## Recommended reading order

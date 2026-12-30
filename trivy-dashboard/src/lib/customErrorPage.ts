@@ -39,7 +39,11 @@ function loadErrorPageConfig(): Promise<ErrorPageConfig | null> {
       const body = await response.json().catch(() => null)
       const data = body?.data
       if (!data || !data.enabled) return null
-      return { title: data.title, message: data.message ?? "", items: Array.isArray(data.items) ? data.items : [] }
+      return {
+        title: data.title,
+        message: data.message ?? "",
+        items: Array.isArray(data.items) ? data.items : [],
+      }
     })
     .catch(() => null)
     .then((config) => {
@@ -83,9 +87,7 @@ export function resetCustomErrorPageCache(): void {
  *  - `undefined` while loading or when nothing is configured
  */
 export type ResolvedErrorPage =
-  | { kind: "config"; config: ErrorPageConfig }
-  | { kind: "html"; html: string }
-  | undefined
+  { kind: "config"; config: ErrorPageConfig } | { kind: "html"; html: string } | undefined
 
 export function useCustomErrorPage(): ResolvedErrorPage {
   const [resolved, setResolved] = useState<ResolvedErrorPage>(undefined)

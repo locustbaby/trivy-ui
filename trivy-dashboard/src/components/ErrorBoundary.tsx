@@ -38,13 +38,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
       return (
         <div className="flex h-screen items-center justify-center bg-gradient-to-br from-background to-muted/50">
-          <div className="flex flex-col items-center gap-4 p-8 rounded-2xl bg-card border shadow-xl max-w-md text-center">
-            <div className="p-4 rounded-full bg-destructive/10">
+          <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border bg-card p-8 text-center shadow-xl">
+            <div className="rounded-full bg-destructive/10 p-4">
               <AlertTriangle className="h-12 w-12 text-destructive" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
-              <p className="text-muted-foreground mb-4">
+              <h2 className="mb-2 text-xl font-semibold">Something went wrong</h2>
+              <p className="mb-4 text-muted-foreground">
                 {this.state.error?.message || "An unexpected error occurred"}
               </p>
             </div>
@@ -53,10 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <RefreshCw className="h-4 w-4" />
                 Try Again
               </Button>
-              <Button
-                variant="outline"
-                onClick={() => window.location.reload()}
-              >
+              <Button variant="outline" onClick={() => window.location.reload()}>
                 Reload Page
               </Button>
             </div>

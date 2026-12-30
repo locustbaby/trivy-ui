@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -137,9 +138,11 @@ type SeverityTotals struct {
 }
 
 type TypeBreakdown struct {
-	Scanned  int `json:"scanned"`
-	Failed   int `json:"failed"`
-	Critical int `json:"critical"`
+	Scanned int `json:"scanned"`
+	Failed  int `json:"failed"`
+	// Rated reports count findings by severity; an SBOM does not.
+	Rated int `json:"rated"`
+	SeverityTotals
 }
 
 type WorkloadSummary struct {
@@ -629,6 +632,7 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(clusters) > 0 {
+		sortClusters(clusters)
 		writeJSON(w, http.StatusOK, Response{
 			Code:    CodeSuccess,
 			Message: "Success (k8s)",
@@ -661,6 +665,7 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 			clusters = append(clusters, cluster)
 		}
 		if len(clusters) > 0 {
+			sortClusters(clusters)
 			writeJSON(w, http.StatusOK, Response{
 				Code:    CodeSuccess,
 				Message: "Success (cache)",
@@ -684,6 +689,32 @@ func (h *Handler) GetClusters(w http.ResponseWriter, r *http.Request) {
 		Message: "Success (k8s empty)",
 		Data:    []Cluster{},
 	})
+}
+
+// sortClusters keeps the order of maps, which is random, out of the menus.
+func sortClusters(clusters []Cluster) {
+	slices.SortFunc(clusters, func(a, b Cluster) int { return strings.Compare(a.Name, b.Name) })
+}
+
+func (h *Handler) namespacesWithReports(cluster string, scope auth.AccessSnapshot) []Namespace {
+	items := h.cache.Items()
+	if provider, ok := h.cache.(prefixItemProvider); ok {
+		items = provider.ItemsByPrefix("report:" + cluster + ":")
+	}
+	seen := make(map[string]bool)
+	namespaces := []Namespace{}
+	for key := range items {
+		reportCluster, name, _, _, ok := parseReportCacheKey(key)
+		if !ok || reportCluster != cluster || name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		if scope.CanReadNamespace(cluster, name) {
+			namespaces = append(namespaces, Namespace{Cluster: cluster, Name: name})
+		}
+	}
+	sort.Slice(namespaces, func(i, j int) bool { return namespaces[i].Name < namespaces[j].Name })
+	return namespaces
 }
 
 func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request, cluster string) {
@@ -765,11 +796,11 @@ func (h *Handler) GetNamespacesByCluster(w http.ResponseWriter, r *http.Request,
 				"error":   err.Error(),
 			})
 		}
-		// Return empty list instead of error, so UI can still function
+		// Reading reports does not require permission to list namespaces.
 		writeJSON(w, http.StatusOK, Response{
 			Code:    CodeSuccess,
-			Message: "Success (k8s error, returning empty)",
-			Data:    []Namespace{},
+			Message: "Success (from reports)",
+			Data:    h.namespacesWithReports(cluster, scope),
 		})
 		return
 	}
@@ -1085,7 +1116,8 @@ func (h *Handler) GetReportDetailsV1(w http.ResponseWriter, r *http.Request, typ
 
 func (h *Handler) GetOverview(w http.ResponseWriter, r *http.Request) {
 	cluster := r.URL.Query().Get("cluster")
-	overview := h.getOverviewForScopeCached(cluster, requestAuth(r).Access)
+	namespace := r.URL.Query().Get("namespace")
+	overview := h.getOverviewForScopeCached(overviewFilter{cluster: cluster, namespace: namespace}, requestAuth(r).Access)
 	writeJSON(w, http.StatusOK, Response{
 		Code: CodeSuccess,
 		Data: overview,
@@ -1145,6 +1177,32 @@ type overviewFlight struct {
 	overview *ClusterOverview
 }
 
+// overviewFilter limits an overview. Namespaces are separated by commas;
+// auth.ClusterScopedNamespace selects the reports outside any namespace.
+type overviewFilter struct {
+	cluster   string
+	namespace string
+}
+
+func (f overviewFilter) matcher() func(Report) bool {
+	namespaces := make(map[string]bool)
+	if f.namespace != "" {
+		for _, name := range strings.Split(f.namespace, ",") {
+			namespaces[strings.TrimSpace(name)] = true
+		}
+	}
+	return func(report Report) bool {
+		if f.cluster != "" && report.Cluster != f.cluster {
+			return false
+		}
+		name := report.Namespace
+		if name == "" {
+			name = auth.ClusterScopedNamespace
+		}
+		return len(namespaces) == 0 || namespaces[name]
+	}
+}
+
 func (h *Handler) emptyOverview() *ClusterOverview {
 	return &ClusterOverview{
 		SeverityTotals:         SeverityTotals{},
@@ -1155,14 +1213,14 @@ func (h *Handler) emptyOverview() *ClusterOverview {
 	}
 }
 
-func (h *Handler) getOverviewForScopeCached(clusterFilter string, scope auth.AccessSnapshot) *ClusterOverview {
+func (h *Handler) getOverviewForScopeCached(filter overviewFilter, scope auth.AccessSnapshot) *ClusterOverview {
 	// Unknown clusters cannot contain reports; skip both the O(N) scan and any
 	// memo insertion so unvalidated query params never grow the cache.
-	if clusterFilter != "" && h.clusterReg.Get(clusterFilter) == nil {
+	if filter.cluster != "" && h.clusterReg.Get(filter.cluster) == nil {
 		return h.emptyOverview()
 	}
 
-	key := fmt.Sprintf("%s\x00%s\x00%d", clusterFilter, scope.Fingerprint, getTypeVersion("", ""))
+	key := fmt.Sprintf("%s\x00%s\x00%s\x00%d", filter.cluster, filter.namespace, scope.Fingerprint, getTypeVersion("", ""))
 	versionAtStart := getTypeVersion("", "")
 	now := time.Now()
 	overviewMemo.mu.Lock()
@@ -1186,14 +1244,14 @@ func (h *Handler) getOverviewForScopeCached(clusterFilter string, scope auth.Acc
 			return leader.overview
 		case <-time.After(overviewMemoTTL):
 			// Leader is taking abnormally long; fall back to computing locally.
-			return h.getOverviewForScope(clusterFilter, scope)
+			return h.getOverviewForScope(filter, scope)
 		}
 	}
 	var result *ClusterOverview
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			utils.LogError("overview_compute_panic_recovered", map[string]interface{}{
-				"cluster": clusterFilter,
+				"cluster": filter.cluster,
 				"error":   fmt.Sprint(recovered),
 				"stack":   string(debug.Stack()),
 			})
@@ -1204,7 +1262,7 @@ func (h *Handler) getOverviewForScopeCached(clusterFilter string, scope auth.Acc
 		overviewMemoFlights.Delete(key)
 	}()
 
-	result = h.getOverviewForScope(clusterFilter, scope)
+	result = h.getOverviewForScope(filter, scope)
 
 	// TOCTOU guard: only memoize if the data version did not change while the
 	// O(N) scan was running.
@@ -1227,7 +1285,7 @@ func (h *Handler) getOverviewForScopeCached(clusterFilter string, scope auth.Acc
 	return result
 }
 
-func (h *Handler) getOverviewForScope(clusterFilter string, scope auth.AccessSnapshot) *ClusterOverview {
+func (h *Handler) getOverviewForScope(filter overviewFilter, scope auth.AccessSnapshot) *ClusterOverview {
 	overview := &ClusterOverview{
 		SeverityTotals:         SeverityTotals{},
 		ScanTypesBreakdown:     make(map[string]TypeBreakdown),
@@ -1238,8 +1296,9 @@ func (h *Handler) getOverviewForScope(clusterFilter string, scope auth.AccessSna
 	workloadScores := make(map[string]*WorkloadSummary)
 	nsScores := make(map[string]*NamespaceSummary)
 	clusterScores := make(map[string]*ClusterSummary)
+	matches := filter.matcher()
 	for _, report := range h.reportSummaries() {
-		if clusterFilter != "" && report.Cluster != clusterFilter || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
+		if !matches(report) || !scope.CanRead(report.Cluster, report.Namespace, report.Type) {
 			continue
 		}
 		overview.TotalReports++
@@ -1250,10 +1309,16 @@ func (h *Handler) getOverviewForScope(clusterFilter string, scope auth.AccessSna
 		overview.SeverityTotals.Low += low
 		breakdown := overview.ScanTypesBreakdown[report.Type]
 		breakdown.Scanned++
+		if isRated(report) {
+			breakdown.Rated++
+		}
 		if critical > 0 || high > 0 || medium > 0 || low > 0 {
 			breakdown.Failed++
 		}
 		breakdown.Critical += critical
+		breakdown.High += high
+		breakdown.Medium += medium
+		breakdown.Low += low
 		overview.ScanTypesBreakdown[report.Type] = breakdown
 		if critical == 0 && high == 0 {
 			continue
@@ -1288,7 +1353,7 @@ func (h *Handler) getOverviewForScope(clusterFilter string, scope auth.AccessSna
 	if len(overview.TopVulnerableWorkloads) > 5 {
 		overview.TopVulnerableWorkloads = overview.TopVulnerableWorkloads[:5]
 	}
-	if clusterFilter == "" {
+	if filter.cluster == "" {
 		for _, cluster := range clusterScores {
 			overview.VulnerableClusters = append(overview.VulnerableClusters, *cluster)
 		}
@@ -1398,6 +1463,7 @@ func (h *Handler) GetReportsV1(w http.ResponseWriter, r *http.Request) {
 		Namespaces:     namespaceFilters,
 		Search:         search,
 		OnlyVulnerable: onlyVulnerable,
+		SortBySeverity: r.URL.Query().Get("sort") == "severity",
 		Page:           page,
 		PageSize:       pageSize,
 		Access:         requestAuth(r).Access,
