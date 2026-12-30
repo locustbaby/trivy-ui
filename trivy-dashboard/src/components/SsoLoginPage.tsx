@@ -27,7 +27,10 @@ export function SsoLoginPage() {
             {AUTH_ERRORS[errorCode] ?? AUTH_ERRORS.rejected}
           </p>
         )}
-        <Button className="w-full" onClick={() => window.location.assign(api.oidcLoginUrl(returnTo))}>
+        <Button
+          className="w-full"
+          onClick={() => window.location.assign(api.oidcLoginUrl(returnTo))}
+        >
           Sign in with SSO
         </Button>
       </div>

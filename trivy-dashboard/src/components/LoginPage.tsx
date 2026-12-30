@@ -43,7 +43,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       await api.login(username, password)
       await onLogin()
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 503 ? "Authentication service is unavailable" : err instanceof Error ? err.message : "Login failed")
+      setError(
+        err instanceof ApiError && err.status === 503
+          ? "Authentication service is unavailable"
+          : err instanceof Error
+            ? err.message
+            : "Login failed",
+      )
       setErrorStatus(err instanceof ApiError ? err.status : undefined)
     } finally {
       setLoading(false)
@@ -65,7 +71,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
         ) : (
           <CustomErrorPageContent html={customErrorPage.html} />
         )}
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10">
+        <div className="fixed bottom-6 left-1/2 z-10 -translate-x-1/2">
           <Button
             variant="outline"
             size="sm"
@@ -84,7 +90,12 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-muted/50 p-6">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-5 rounded-2xl border bg-card p-8 shadow-xl" method="post" action="#">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm space-y-5 rounded-2xl border bg-card p-8 shadow-xl"
+        method="post"
+        action="#"
+      >
         <div className="flex flex-col items-center gap-3 text-center">
           <Shield className="h-12 w-12 text-primary" />
           <div>
@@ -138,7 +149,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </div>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <label className="flex items-center gap-2 cursor-pointer select-none text-muted-foreground hover:text-foreground">
+          <label className="flex cursor-pointer select-none items-center gap-2 text-muted-foreground hover:text-foreground">
             <input
               type="checkbox"
               className="h-4 w-4 rounded border border-primary text-primary focus:ring-2 focus:ring-ring"
@@ -157,4 +168,3 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     </div>
   )
 }
-

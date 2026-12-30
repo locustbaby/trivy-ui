@@ -5,22 +5,15 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  return (
-    <div
-      className={cn(
-        "animate-pulse rounded-md bg-muted",
-        className
-      )}
-    />
-  )
+  return <div className={cn("animate-pulse rounded-md bg-muted", className)} />
 }
 
 export function ReportCardSkeleton() {
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-3 mb-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-3 flex items-center gap-3">
             <Skeleton className="h-5 w-48" />
             <Skeleton className="h-5 w-16 rounded-full" />
             <Skeleton className="h-5 w-16 rounded-full" />
@@ -43,20 +36,20 @@ export function ReportsListSkeleton({ count = 5 }: { count?: number }) {
       {/* Header skeleton */}
       <div className="flex items-center justify-between">
         <div>
-          <Skeleton className="h-8 w-32 mb-2" />
+          <Skeleton className="mb-2 h-8 w-32" />
           <Skeleton className="h-4 w-48" />
         </div>
         <Skeleton className="h-9 w-24" />
       </div>
 
       {/* Filters skeleton */}
-      <div className="flex gap-4 items-end flex-wrap">
+      <div className="flex flex-wrap items-end gap-4">
         <div className="w-64">
-          <Skeleton className="h-4 w-20 mb-2" />
+          <Skeleton className="mb-2 h-4 w-20" />
           <Skeleton className="h-10 w-full" />
         </div>
-        <div className="flex-1 min-w-[200px]">
-          <Skeleton className="h-4 w-16 mb-2" />
+        <div className="min-w-[200px] flex-1">
+          <Skeleton className="mb-2 h-4 w-16" />
           <Skeleton className="h-10 w-full" />
         </div>
         <Skeleton className="h-11 w-40" />
@@ -77,18 +70,18 @@ export function ReportDetailsSkeleton() {
     <div className="space-y-4">
       {/* Info card skeleton */}
       <div className="rounded-xl border bg-card p-5">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div key={i}>
-              <Skeleton className="h-3 w-16 mb-2" />
+              <Skeleton className="mb-2 h-3 w-16" />
               <Skeleton className="h-5 w-full" />
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mt-5 pt-5 border-t">
+        <div className="mt-5 grid grid-cols-2 gap-5 border-t pt-5 md:grid-cols-4">
           {[1, 2, 3].map((i) => (
             <div key={i}>
-              <Skeleton className="h-3 w-20 mb-2" />
+              <Skeleton className="mb-2 h-3 w-20" />
               <Skeleton className="h-5 w-24" />
             </div>
           ))}
@@ -97,13 +90,13 @@ export function ReportDetailsSkeleton() {
 
       {/* Summary skeleton */}
       <div className="rounded-xl border bg-card p-5">
-        <Skeleton className="h-6 w-24 mb-4" />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <Skeleton className="mb-4 h-6 w-24" />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
-              <Skeleton className="w-3 h-3 rounded-full" />
+            <div key={i} className="flex items-center gap-3 rounded-lg bg-muted/30 p-3">
+              <Skeleton className="h-3 w-3 rounded-full" />
               <div>
-                <Skeleton className="h-8 w-12 mb-1" />
+                <Skeleton className="mb-1 h-8 w-12" />
                 <Skeleton className="h-3 w-16" />
               </div>
             </div>
@@ -113,8 +106,8 @@ export function ReportDetailsSkeleton() {
 
       {/* Vulnerabilities skeleton */}
       <div className="rounded-xl border bg-card p-5">
-        <Skeleton className="h-6 w-32 mb-4" />
-        <div className="flex gap-3 mb-4">
+        <Skeleton className="mb-4 h-6 w-32" />
+        <div className="mb-4 flex gap-3">
           <Skeleton className="h-9 flex-1" />
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map((i) => (

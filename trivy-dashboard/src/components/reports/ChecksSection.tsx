@@ -30,7 +30,7 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
 
     if (severityFilter !== "all") {
       filtered = filtered.filter(
-        (c) => (c.severity || "").toLowerCase() === severityFilter.toLowerCase()
+        (c) => (c.severity || "").toLowerCase() === severityFilter.toLowerCase(),
       )
     }
 
@@ -93,8 +93,8 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
 
   return (
     <div className="rounded-xl border bg-card p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-semibold flex items-center gap-2">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
           <svg
             className="h-5 w-5 text-primary"
             fill="none"
@@ -109,7 +109,7 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
             />
           </svg>
           Checks
-          <span className="ml-2 text-xs text-muted-foreground font-normal px-2 py-0.5 bg-muted rounded-full">
+          <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
             {filteredChecks.length} / {checks.length}
           </span>
         </h3>
@@ -125,25 +125,25 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-3 mb-4 flex-col sm:flex-row">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
           <input
             type="text"
             placeholder="Search check ID, title, description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 h-9 text-sm rounded-lg border border-input bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            className="h-9 w-full rounded-lg border border-input bg-background pl-9 pr-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           />
         </div>
-        <div className="flex gap-1 flex-wrap">
+        <div className="flex flex-wrap gap-1">
           {["all", "CRITICAL", "HIGH", "MEDIUM", "LOW"].map((sev) => (
             <Button
               key={sev}
               variant={severityFilter === sev ? "default" : "outline"}
               size="sm"
               onClick={() => setSeverityFilter(sev)}
-              className="h-9 text-xs px-3"
+              className="h-9 px-3 text-xs"
             >
               {sev === "all" ? "All" : sev}
             </Button>
@@ -152,14 +152,14 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
       </div>
 
       {/* Checks List */}
-      <div className="space-y-4 max-h-[500px] overflow-y-auto scrollbar-thin pr-1">
+      <div className="scrollbar-thin max-h-[500px] space-y-4 overflow-y-auto pr-1">
         {Object.entries(checksBySeverity).map(([severity, checkList]) => {
           if (checkList.length === 0) return null
 
           return (
             <div key={severity} className="space-y-2">
               <div
-                className={`flex items-center justify-between px-3 py-2 rounded-lg ${getSeverityBgColor(severity)}`}
+                className={`flex items-center justify-between rounded-lg px-3 py-2 ${getSeverityBgColor(severity)}`}
               >
                 <span className={`text-sm font-semibold ${getSeverityColor(severity)}`}>
                   {severity} ({checkList.length})
@@ -173,33 +173,33 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
                   return (
                     <div
                       key={checkID}
-                      className={`border rounded-lg p-4 text-left ${getSeverityBgColor(check.severity || "unknown")} cursor-pointer hover:shadow-md transition-all duration-200`}
+                      className={`rounded-lg border p-4 text-left ${getSeverityBgColor(check.severity || "unknown")} cursor-pointer transition-all duration-200 hover:shadow-md`}
                       onClick={() => handleToggle(checkID)}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1 min-w-0 text-left">
-                          <div className="flex items-center gap-2 mb-2 flex-wrap">
-                            <span className="font-bold text-sm text-foreground">{checkID}</span>
+                        <div className="min-w-0 flex-1 text-left">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-foreground">{checkID}</span>
                             {check.severity && (
                               <span
-                                className={`text-xs font-semibold px-2 py-0.5 rounded-full ${getSeverityBadgeColor(check.severity)}`}
+                                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${getSeverityBadgeColor(check.severity)}`}
                               >
                                 {check.severity.toUpperCase()}
                               </span>
                             )}
                           </div>
                           {check.title && (
-                            <div className="text-sm font-medium text-foreground mb-2 line-clamp-2 text-left">
+                            <div className="mb-2 line-clamp-2 text-left text-sm font-medium text-foreground">
                               {check.title}
                             </div>
                           )}
                           {check.category && (
-                            <div className="text-xs text-muted-foreground text-left">
+                            <div className="text-left text-xs text-muted-foreground">
                               Category: <span className="font-medium">{check.category}</span>
                             </div>
                           )}
                         </div>
-                        <button className="ml-2 flex-shrink-0 p-1 rounded hover:bg-black/5 dark:hover:bg-white/5">
+                        <button className="ml-2 flex-shrink-0 rounded p-1 hover:bg-black/5 dark:hover:bg-white/5">
                           {expanded ? (
                             <ChevronUp className="h-4 w-4 text-muted-foreground" />
                           ) : (
@@ -209,24 +209,24 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
                       </div>
 
                       {expanded && (
-                        <div className="mt-4 pt-4 border-t space-y-4 text-left">
+                        <div className="mt-4 space-y-4 border-t pt-4 text-left">
                           {check.description && (
-                            <div className="text-sm text-foreground leading-relaxed text-left">
+                            <div className="text-left text-sm leading-relaxed text-foreground">
                               {check.description}
                             </div>
                           )}
                           {check.remediation && (
                             <div className="text-left">
-                              <div className="text-sm font-semibold text-foreground mb-2 text-left">
+                              <div className="mb-2 text-left text-sm font-semibold text-foreground">
                                 Remediation:
                               </div>
-                              <div className="p-3 bg-muted rounded-lg text-sm text-foreground leading-relaxed text-left">
+                              <div className="rounded-lg bg-muted p-3 text-left text-sm leading-relaxed text-foreground">
                                 {check.remediation}
                               </div>
                             </div>
                           )}
                           {check.success !== undefined && (
-                            <div className="text-sm text-muted-foreground text-left">
+                            <div className="text-left text-sm text-muted-foreground">
                               <span className="font-semibold">Success: </span>
                               <span
                                 className={
@@ -243,14 +243,14 @@ export function ChecksSection({ checks }: ChecksSectionProps) {
                             Array.isArray(check.messages) &&
                             check.messages.length > 0 && (
                               <div className="text-left">
-                                <div className="text-sm font-semibold text-foreground mb-2 text-left">
+                                <div className="mb-2 text-left text-sm font-semibold text-foreground">
                                   Messages:
                                 </div>
                                 <div className="space-y-2">
                                   {check.messages.map((msg, msgIndex) => (
                                     <div
                                       key={msgIndex}
-                                      className="text-sm text-muted-foreground pl-3 border-l-2 border-primary/30 leading-relaxed text-left"
+                                      className="border-l-2 border-primary/30 pl-3 text-left text-sm leading-relaxed text-muted-foreground"
                                     >
                                       {msg}
                                     </div>

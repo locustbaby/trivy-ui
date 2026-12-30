@@ -38,9 +38,7 @@ export function Combobox({
       setFilteredOptions(options)
     } else {
       setFilteredOptions(
-        options.filter((option) =>
-          option.label.toLowerCase().includes(inputValue.toLowerCase())
-        )
+        options.filter((option) => option.label.toLowerCase().includes(inputValue.toLowerCase())),
       )
     }
   }, [inputValue, options])
@@ -94,16 +92,14 @@ export function Combobox({
           />
           <div className="max-h-60 overflow-auto">
             {filteredOptions.length === 0 ? (
-              <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                No results found.
-              </div>
+              <div className="px-2 py-1.5 text-sm text-muted-foreground">No results found.</div>
             ) : (
               filteredOptions.map((option) => (
                 <button
                   key={option.value}
                   className={cn(
                     "relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                    value === option.value && "bg-accent"
+                    value === option.value && "bg-accent",
                   )}
                   onClick={() => {
                     onValueChange?.(option.value)
@@ -114,7 +110,7 @@ export function Combobox({
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value === option.value ? "opacity-100" : "opacity-0"
+                      value === option.value ? "opacity-100" : "opacity-0",
                     )}
                   />
                   {option.label}

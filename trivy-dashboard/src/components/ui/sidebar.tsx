@@ -120,55 +120,66 @@ export function Sidebar({
   }, [])
 
   // Drag handle to resize sidebar
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if (isCollapsed) return
-    e.preventDefault()
-    isDraggingRef.current = true
-    setIsResizing(true)
-    document.body.style.cursor = "col-resize"
-    document.body.style.userSelect = "none"
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (isCollapsed) return
+      e.preventDefault()
+      isDraggingRef.current = true
+      setIsResizing(true)
+      document.body.style.cursor = "col-resize"
+      document.body.style.userSelect = "none"
 
-    const handleMouseMove = (event: MouseEvent) => {
-      if (!isDraggingRef.current) return
-      const newWidth = Math.min(Math.max(event.clientX, MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH)
-      setSidebarWidth(newWidth)
-    }
+      const handleMouseMove = (event: MouseEvent) => {
+        if (!isDraggingRef.current) return
+        const newWidth = Math.min(Math.max(event.clientX, MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH)
+        setSidebarWidth(newWidth)
+      }
 
-    const handleMouseUp = () => {
-      if (!isDraggingRef.current) return
-      isDraggingRef.current = false
-      setIsResizing(false)
-      document.body.style.cursor = ""
-      document.body.style.userSelect = ""
-      setSidebarWidth((w) => {
-        localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w))
-        return w
-      })
-      window.removeEventListener("mousemove", handleMouseMove)
-      window.removeEventListener("mouseup", handleMouseUp)
-    }
+      const handleMouseUp = () => {
+        if (!isDraggingRef.current) return
+        isDraggingRef.current = false
+        setIsResizing(false)
+        document.body.style.cursor = ""
+        document.body.style.userSelect = ""
+        setSidebarWidth((w) => {
+          localStorage.setItem(SIDEBAR_WIDTH_KEY, String(w))
+          return w
+        })
+        window.removeEventListener("mousemove", handleMouseMove)
+        window.removeEventListener("mouseup", handleMouseUp)
+      }
 
-    window.addEventListener("mousemove", handleMouseMove)
-    window.addEventListener("mouseup", handleMouseUp)
-  }, [isCollapsed])
+      window.addEventListener("mousemove", handleMouseMove)
+      window.addEventListener("mouseup", handleMouseUp)
+    },
+    [isCollapsed],
+  )
 
   const handleResetWidth = useCallback(() => {
     setSidebarWidth(DEFAULT_SIDEBAR_WIDTH)
     localStorage.setItem(SIDEBAR_WIDTH_KEY, String(DEFAULT_SIDEBAR_WIDTH))
   }, [])
 
-  const clusterOptions = useMemo(() => clusters.length > 1
-    ? [
-        { value: "all", label: "🌐 All Clusters" },
-        ...clusters.map((c) => ({ value: c.name, label: c.name }))
-      ]
-    : clusters.map((c) => ({ value: c.name, label: c.name })), [clusters])
+  const clusterOptions = useMemo(
+    () =>
+      clusters.length > 1
+        ? [
+            { value: "all", label: "🌐 All Clusters" },
+            ...clusters.map((c) => ({ value: c.name, label: c.name })),
+          ]
+        : clusters.map((c) => ({ value: c.name, label: c.name })),
+    [clusters],
+  )
 
-  const sortedReportTypes = useMemo(() => reportTypes.slice().sort((a, b) => {
-    if (a.namespaced && !b.namespaced) return -1
-    if (!a.namespaced && b.namespaced) return 1
-    return a.name.localeCompare(b.name)
-  }), [reportTypes])
+  const sortedReportTypes = useMemo(
+    () =>
+      reportTypes.slice().sort((a, b) => {
+        if (a.namespaced && !b.namespaced) return -1
+        if (!a.namespaced && b.namespaced) return 1
+        return a.name.localeCompare(b.name)
+      }),
+    [reportTypes],
+  )
 
   const filteredReportTypes = useMemo(() => {
     if (!typeFilterQuery.trim()) return sortedReportTypes
@@ -177,14 +188,20 @@ export function Sidebar({
       (t) =>
         t.name.toLowerCase().includes(q) ||
         (t.kind && t.kind.toLowerCase().includes(q)) ||
-        formatReportTypeName(t.kind || t.name).toLowerCase().includes(q)
+        formatReportTypeName(t.kind || t.name)
+          .toLowerCase()
+          .includes(q),
     )
   }, [sortedReportTypes, typeFilterQuery])
 
-  const reportTypeOptions = useMemo(() => sortedReportTypes.map((t) => ({
-    value: t.name,
-    label: formatReportTypeName(t.kind || t.name),
-  })), [sortedReportTypes])
+  const reportTypeOptions = useMemo(
+    () =>
+      sortedReportTypes.map((t) => ({
+        value: t.name,
+        label: formatReportTypeName(t.kind || t.name),
+      })),
+    [sortedReportTypes],
+  )
 
   const currentClusterObj = clusters.find((c) => c.name === selectedCluster)
   const syncState = currentClusterObj?.syncState || "Cached"
@@ -194,39 +211,42 @@ export function Sidebar({
     Syncing: { color: "bg-blue-500 animate-pulse", text: "Syncing..." },
     SyncFailed: { color: "bg-red-500 animate-pulse", text: "Sync Failed" },
     Cached: { color: "bg-gray-400", text: "Cached Snapshot" },
-  }[syncState as "FullySynced" | "Syncing" | "SyncFailed" | "Cached"] || { color: "bg-gray-400", text: "Cached" }
+  }[syncState as "FullySynced" | "Syncing" | "SyncFailed" | "Cached"] || {
+    color: "bg-gray-400",
+    text: "Cached",
+  }
 
   const sidebarContent = (
     <>
       {/* Logo Section */}
-      <div className="flex h-16 items-center justify-between border-b px-4 bg-gradient-to-r from-primary/10 to-purple-500/10">
-        <button 
+      <div className="flex h-16 items-center justify-between border-b bg-gradient-to-r from-primary/10 to-purple-500/10 px-4">
+        <button
           onClick={() => {
             onSelectType?.("")
             setIsMobileOpen(false)
           }}
           className={cn(
-            "flex items-center gap-3 transition-opacity text-left rounded-xl outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            !selectedType ? "opacity-100" : "hover:opacity-80"
+            "flex items-center gap-3 rounded-xl text-left outline-none ring-offset-background transition-opacity focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            !selectedType ? "opacity-100" : "hover:opacity-80",
           )}
           title="Go to Overview"
         >
-          <div className="p-2 rounded-xl bg-gradient-to-br from-primary to-purple-600 shadow-lg shadow-primary/25">
+          <div className="rounded-xl bg-gradient-to-br from-primary to-purple-600 p-2 shadow-lg shadow-primary/25">
             <Shield className="h-5 w-5 text-white" />
           </div>
           {!isCollapsed && (
             <div>
-              <h1 className="text-base font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600 leading-tight">
+              <h1 className="bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-base font-bold leading-tight text-transparent">
                 Trivy UI
               </h1>
-              <p className="text-[10px] text-muted-foreground font-medium">Security Dashboard</p>
+              <p className="text-[10px] font-medium text-muted-foreground">Security Dashboard</p>
             </div>
           )}
         </button>
         <div className="flex items-center gap-1">
           <button
             onClick={() => setIsDark(!isDark)}
-            className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+            className="rounded-lg p-1.5 transition-colors hover:bg-muted"
             title={isDark ? "Switch to light mode" : "Switch to dark mode"}
           >
             {isDark ? (
@@ -238,22 +258,24 @@ export function Sidebar({
           {/* Collapse button - desktop only */}
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="hidden md:flex p-1.5 rounded-lg hover:bg-muted transition-colors"
+            className="hidden rounded-lg p-1.5 transition-colors hover:bg-muted md:flex"
             title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            <ChevronLeft className={cn("h-4 w-4 transition-transform", isCollapsed && "rotate-180")} />
+            <ChevronLeft
+              className={cn("h-4 w-4 transition-transform", isCollapsed && "rotate-180")}
+            />
           </button>
           {/* Close button - mobile only */}
           <button
             onClick={() => setIsMobileOpen(false)}
-            className="md:hidden p-1.5 rounded-lg hover:bg-muted transition-colors"
+            className="rounded-lg p-1.5 transition-colors hover:bg-muted md:hidden"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-4 scrollbar-thin">
+      <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto p-3">
         {/* Navigation: Overview Button */}
         <div>
           <button
@@ -265,31 +287,41 @@ export function Sidebar({
               "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-all duration-200",
               isCollapsed && "justify-center px-2",
               !selectedType
-                ? "bg-gradient-to-r from-primary to-primary/85 text-primary-foreground shadow-md shadow-primary/20 font-semibold"
-                : "hover:bg-muted/70 text-foreground/80 hover:text-foreground font-medium"
+                ? "bg-gradient-to-r from-primary to-primary/85 font-semibold text-primary-foreground shadow-md shadow-primary/20"
+                : "font-medium text-foreground/80 hover:bg-muted/70 hover:text-foreground",
             )}
             title={isCollapsed ? "Cluster Overview" : undefined}
           >
-            <div className={cn("p-1.5 rounded-lg", !selectedType ? "bg-white/20" : "bg-muted")}>
-              <LayoutDashboard className={cn("h-4 w-4", !selectedType ? "text-primary-foreground" : "text-primary")} />
+            <div className={cn("rounded-lg p-1.5", !selectedType ? "bg-white/20" : "bg-muted")}>
+              <LayoutDashboard
+                className={cn(
+                  "h-4 w-4",
+                  !selectedType ? "text-primary-foreground" : "text-primary",
+                )}
+              />
             </div>
-            {!isCollapsed && <span className="flex-1 text-left truncate">Overview</span>}
+            {!isCollapsed && <span className="flex-1 truncate text-left">Overview</span>}
           </button>
         </div>
 
         {/* Cluster Selection */}
         {!isSingleClusterMode && (
           <div>
-            <label className={cn(
-              "mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider",
-              isCollapsed && "justify-center"
-            )}>
+            <label
+              className={cn(
+                "mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+                isCollapsed && "justify-center",
+              )}
+            >
               <Server className="h-3 w-3" />
               {!isCollapsed && "Cluster"}
             </label>
             {isCollapsed ? (
               <div className="flex justify-center">
-                <div className="p-2 rounded-lg bg-muted" title={selectedCluster || "Select cluster"}>
+                <div
+                  className="rounded-lg bg-muted p-2"
+                  title={selectedCluster || "Select cluster"}
+                >
                   <Server className="h-4 w-4" />
                 </div>
               </div>
@@ -306,16 +338,20 @@ export function Sidebar({
 
         {/* Report Type Section */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className={cn(
-              "flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider",
-              isCollapsed && "justify-center w-full"
-            )}>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              className={cn(
+                "flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+                isCollapsed && "w-full justify-center",
+              )}
+            >
               <Shield className="h-3 w-3" />
               {!isCollapsed && (
                 <span>
                   Report Types
-                  <span className="ml-1.5 font-normal text-muted-foreground/70">({sortedReportTypes.length})</span>
+                  <span className="ml-1.5 font-normal text-muted-foreground/70">
+                    ({sortedReportTypes.length})
+                  </span>
                 </span>
               )}
             </label>
@@ -326,10 +362,10 @@ export function Sidebar({
               {sortedReportTypes.length > 8 ? (
                 /* When types are many (>8), provide inline search filter */
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type="text"
-                    className="h-8 w-full rounded-lg border bg-background/80 pl-8 pr-7 text-xs outline-none focus:ring-1 focus:ring-primary/50 transition-shadow"
+                    className="h-8 w-full rounded-lg border bg-background/80 pl-8 pr-7 text-xs outline-none transition-shadow focus:ring-1 focus:ring-primary/50"
                     placeholder="Quick search types..."
                     value={typeFilterQuery}
                     onChange={(e) => setTypeFilterQuery(e.target.value)}
@@ -375,37 +411,47 @@ export function Sidebar({
                     "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs transition-all duration-150",
                     isCollapsed && "justify-center px-1.5",
                     isSelected
-                      ? "bg-gradient-to-r from-primary to-primary/85 text-primary-foreground shadow-sm shadow-primary/20 font-medium"
-                      : "hover:bg-muted/70 text-foreground/80 hover:text-foreground"
+                      ? "bg-gradient-to-r from-primary to-primary/85 font-medium text-primary-foreground shadow-sm shadow-primary/20"
+                      : "text-foreground/80 hover:bg-muted/70 hover:text-foreground",
                   )}
-                  title={isCollapsed ? `${displayName}${count !== undefined ? ` (${count})` : ""}` : undefined}
+                  title={
+                    isCollapsed
+                      ? `${displayName}${count !== undefined ? ` (${count})` : ""}`
+                      : undefined
+                  }
                 >
-                  <div className={cn(
-                    "p-1.5 rounded-lg flex-shrink-0 transition-colors",
-                    isSelected ? "bg-white/20" : "bg-muted"
-                  )}>
+                  <div
+                    className={cn(
+                      "flex-shrink-0 rounded-lg p-1.5 transition-colors",
+                      isSelected ? "bg-white/20" : "bg-muted",
+                    )}
+                  >
                     <IconComponent className={cn("h-3.5 w-3.5", iconColor)} />
                   </div>
                   {!isCollapsed && (
                     <>
-                      <span className="flex-1 text-left truncate">{displayName}</span>
+                      <span className="flex-1 truncate text-left">{displayName}</span>
                       {count !== undefined && count > 0 && (
-                        <span className={cn(
-                          "flex-shrink-0 rounded-full px-1.5 py-0.2 min-w-[20px] text-center text-[10px] font-semibold",
-                          isSelected
-                            ? "bg-white/20 text-primary-foreground"
-                            : "bg-primary/10 text-primary"
-                        )}>
+                        <span
+                          className={cn(
+                            "py-0.2 min-w-[20px] flex-shrink-0 rounded-full px-1.5 text-center text-[10px] font-semibold",
+                            isSelected
+                              ? "bg-white/20 text-primary-foreground"
+                              : "bg-primary/10 text-primary",
+                          )}
+                        >
                           {count > 99 ? "99+" : count}
                         </span>
                       )}
                       {!type.namespaced && (
-                        <span className={cn(
-                          "text-[9px] font-semibold px-1 py-0.2 rounded uppercase",
-                          isSelected
-                            ? "bg-white/20 text-primary-foreground"
-                            : "bg-muted text-muted-foreground/80"
-                        )}>
+                        <span
+                          className={cn(
+                            "py-0.2 rounded px-1 text-[9px] font-semibold uppercase",
+                            isSelected
+                              ? "bg-white/20 text-primary-foreground"
+                              : "bg-muted text-muted-foreground/80",
+                          )}
+                        >
                           Cluster
                         </span>
                       )}
@@ -415,7 +461,9 @@ export function Sidebar({
               )
             })}
             {filteredReportTypes.length === 0 && (
-              <p className="px-2 py-3 text-center text-xs text-muted-foreground">No matching report types</p>
+              <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                No matching report types
+              </p>
             )}
           </nav>
         </div>
@@ -423,12 +471,17 @@ export function Sidebar({
 
       {/* Footer */}
       <div className="border-t p-3">
-        <div className={cn(
-          "flex items-center gap-2 text-xs text-muted-foreground",
-          isCollapsed && "justify-center"
-        )}>
-          <div className="flex items-center gap-1.5" title={`${syncStateConfig.text}${selectedCluster ? ` (${selectedCluster})` : ""}`}>
-            <span className={cn("w-2 h-2 rounded-full flex-shrink-0", syncStateConfig.color)} />
+        <div
+          className={cn(
+            "flex items-center gap-2 text-xs text-muted-foreground",
+            isCollapsed && "justify-center",
+          )}
+        >
+          <div
+            className="flex items-center gap-1.5"
+            title={`${syncStateConfig.text}${selectedCluster ? ` (${selectedCluster})` : ""}`}
+          >
+            <span className={cn("h-2 w-2 flex-shrink-0 rounded-full", syncStateConfig.color)} />
             {!isCollapsed && <span className="truncate">{syncStateConfig.text}</span>}
           </div>
           {!isCollapsed && !isSingleClusterMode && (
@@ -447,7 +500,7 @@ export function Sidebar({
       {/* Mobile menu button */}
       <button
         onClick={() => setIsMobileOpen(true)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-card border shadow-lg"
+        className="fixed left-4 top-4 z-50 rounded-lg border bg-card p-2 shadow-lg md:hidden"
         aria-label="Open menu"
       >
         <Menu className="h-5 w-5" />
@@ -456,7 +509,7 @@ export function Sidebar({
       {/* Mobile overlay */}
       {isMobileOpen && (
         <div
-          className="md:hidden fixed inset-0 bg-black/50 z-40"
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
@@ -465,8 +518,8 @@ export function Sidebar({
       <div
         style={{ width: isCollapsed ? 64 : sidebarWidth }}
         className={cn(
-          "hidden md:flex h-screen flex-col border-r bg-card/80 backdrop-blur-sm relative",
-          !isResizing && "transition-[width] duration-200"
+          "relative hidden h-screen flex-col border-r bg-card/80 backdrop-blur-sm md:flex",
+          !isResizing && "transition-[width] duration-200",
         )}
       >
         {sidebarContent}
@@ -477,12 +530,12 @@ export function Sidebar({
             onMouseDown={handleMouseDown}
             onDoubleClick={handleResetWidth}
             className={cn(
-              "absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary/50 transition-colors z-20 group",
-              isResizing && "bg-primary w-1.5"
+              "group absolute bottom-0 right-0 top-0 z-20 w-1.5 cursor-col-resize transition-colors hover:bg-primary/50",
+              isResizing && "w-1.5 bg-primary",
             )}
             title="Drag to resize sidebar (double-click to reset)"
           >
-            <div className="absolute top-1/2 -translate-y-1/2 right-[-6px] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none p-0.5 rounded bg-card border shadow-xs">
+            <div className="shadow-xs pointer-events-none absolute right-[-6px] top-1/2 -translate-y-1/2 rounded border bg-card p-0.5 opacity-0 transition-opacity group-hover:opacity-100">
               <GripVertical className="h-3 w-3 text-muted-foreground" />
             </div>
           </div>
@@ -490,13 +543,14 @@ export function Sidebar({
       </div>
 
       {/* Mobile sidebar */}
-      <div className={cn(
-        "md:hidden fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col border-r bg-card shadow-xl transition-transform duration-300",
-        isMobileOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
+      <div
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col border-r bg-card shadow-xl transition-transform duration-300 md:hidden",
+          isMobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
         {sidebarContent}
       </div>
     </>
   )
 }
-

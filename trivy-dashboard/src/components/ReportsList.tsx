@@ -4,7 +4,18 @@ import { useSearchParams } from "react-router-dom"
 import { api, CLUSTER_SCOPED_NAMESPACE, type Report, type ReportType } from "../api/client"
 import { Button } from "./ui/button"
 import { MultiCombobox } from "./ui/multi-combobox"
-import { Search, Loader2, ArrowUp, Share2, Check, Shield, AlertTriangle, X, ChevronRight, CheckCircle2 } from "lucide-react"
+import {
+  Search,
+  Loader2,
+  ArrowUp,
+  Share2,
+  Check,
+  Shield,
+  AlertTriangle,
+  X,
+  ChevronRight,
+  CheckCircle2,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface ReportsListProps {
@@ -18,7 +29,8 @@ interface ReportsListProps {
 
 const PAGE_SIZE = 50
 const AUTO_REFRESH_INTERVAL = 15000
-const reportIdentity = (report: Report) => JSON.stringify([report.cluster, report.namespace, report.type, report.name])
+const reportIdentity = (report: Report) =>
+  JSON.stringify([report.cluster, report.namespace, report.type, report.name])
 
 function extractWorkloadKind(name: string): string | null {
   const lower = name.toLowerCase()
@@ -81,32 +93,44 @@ function ReportsListInternal({
   const isNamespaced = reportType?.namespaced ?? false
 
   // Update URL params helper
-  const updateUrlParams = useCallback((updates: Record<string, string | null>) => {
-    setSearchParams(prev => {
-      const newParams = new URLSearchParams(prev)
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value === null || value === undefined || value === "") {
-          newParams.delete(key)
-        } else {
-          newParams.set(key, value)
-        }
-      })
-      return newParams
-    }, { replace: true })
-  }, [setSearchParams])
+  const updateUrlParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      setSearchParams(
+        (prev) => {
+          const newParams = new URLSearchParams(prev)
+          Object.entries(updates).forEach(([key, value]) => {
+            if (value === null || value === undefined || value === "") {
+              newParams.delete(key)
+            } else {
+              newParams.set(key, value)
+            }
+          })
+          return newParams
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
   // Sync namespace selection to URL and localStorage
-  const handleNamespaceChange = useCallback((namespaces: string[]) => {
-    setSelectedNamespaces(namespaces)
-    const hasAll = namespaces.includes("all")
-    updateUrlParams({
-      namespace: hasAll || namespaces.length === 0 ? null : namespaces.join(",")
-    })
-    // Save to localStorage
-    if (typeName && selectedCluster && isNamespaced) {
-      localStorage.setItem(`trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`, JSON.stringify(namespaces))
-    }
-  }, [updateUrlParams, typeName, selectedCluster, isNamespaced])
+  const handleNamespaceChange = useCallback(
+    (namespaces: string[]) => {
+      setSelectedNamespaces(namespaces)
+      const hasAll = namespaces.includes("all")
+      updateUrlParams({
+        namespace: hasAll || namespaces.length === 0 ? null : namespaces.join(","),
+      })
+      // Save to localStorage
+      if (typeName && selectedCluster && isNamespaced) {
+        localStorage.setItem(
+          `trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`,
+          JSON.stringify(namespaces),
+        )
+      }
+    },
+    [updateUrlParams, typeName, selectedCluster, isNamespaced],
+  )
 
   // Sync search to URL with debounce
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -120,20 +144,26 @@ function ReportsListInternal({
     }
   }, [])
 
-  const handleSearchChange = useCallback((value: string) => {
-    setSearchInputValue(value)
+  const handleSearchChange = useCallback(
+    (value: string) => {
+      setSearchInputValue(value)
 
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current)
-    }
-    searchTimeoutRef.current = setTimeout(() => {
-      updateUrlParams({ search: value || null })
-    }, 300)
-  }, [updateUrlParams])
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current)
+      }
+      searchTimeoutRef.current = setTimeout(() => {
+        updateUrlParams({ search: value || null })
+      }, 300)
+    },
+    [updateUrlParams],
+  )
 
-  const handleShowAllChange = useCallback((showAll: boolean) => {
-    updateUrlParams({ showAll: showAll ? null : "false" })
-  }, [updateUrlParams])
+  const handleShowAllChange = useCallback(
+    (showAll: boolean) => {
+      updateUrlParams({ showAll: showAll ? null : "false" })
+    },
+    [updateUrlParams],
+  )
 
   const copyReportLink = useCallback((report: Report, e: React.MouseEvent) => {
     e.stopPropagation()
@@ -198,82 +228,99 @@ function ReportsListInternal({
   }, [])
 
   // Fetch reports - this now uses URL namespace directly for initial load
-  const fetchReports = useCallback(async (
-    pageNum: number,
-    reset: boolean = false,
-    overrideNamespaces?: string[],
-    showLoadingState: boolean = true
-  ) => {
-    const namespacesToUse = overrideNamespaces ?? urlNamespaceValues
-    const namespaceParams = isNamespaced && namespacesToUse.length > 0 && !namespacesToUse.includes("all")
-      ? namespacesToUse.join(",")
-      : undefined
-    const effectivePageSize = PAGE_SIZE
+  const fetchReports = useCallback(
+    async (
+      pageNum: number,
+      reset: boolean = false,
+      overrideNamespaces?: string[],
+      showLoadingState: boolean = true,
+    ) => {
+      const namespacesToUse = overrideNamespaces ?? urlNamespaceValues
+      const namespaceParams =
+        isNamespaced && namespacesToUse.length > 0 && !namespacesToUse.includes("all")
+          ? namespacesToUse.join(",")
+          : undefined
+      const effectivePageSize = PAGE_SIZE
 
-    const generation = requestGenerationRef.current + 1
-    requestGenerationRef.current = generation
-    activeRequestRef.current?.abort()
-    const controller = new AbortController()
-    activeRequestRef.current = controller
+      const generation = requestGenerationRef.current + 1
+      requestGenerationRef.current = generation
+      activeRequestRef.current?.abort()
+      const controller = new AbortController()
+      activeRequestRef.current = controller
 
-    try {
-      if (reset) {
-        setLoadingMore(false)
-      }
-      if (showLoadingState && reset) {
-        setLoading(true)
-      } else if (showLoadingState) {
-        setLoadingMore(true)
-      }
-      setError(undefined)
+      try {
+        if (reset) {
+          setLoadingMore(false)
+        }
+        if (showLoadingState && reset) {
+          setLoading(true)
+        } else if (showLoadingState) {
+          setLoadingMore(true)
+        }
+        setError(undefined)
 
-      const response = await api.getReportsByType(
-        typeName,
-        pageNum,
-        effectivePageSize,
-        selectedCluster || undefined,
-        namespaceParams,
-        urlSearch || undefined,
-        !urlShowAll,
-        controller.signal
-      )
-      if (generation !== requestGenerationRef.current) return
-      const responseData = Array.isArray(response.data) ? response.data : []
-      setTotal(response.total)
-      if (!urlSearch && urlShowAll && namespaceParams === undefined) {
-        onTotalChange?.(typeName, response.total)
+        const response = await api.getReportsByType(
+          typeName,
+          pageNum,
+          effectivePageSize,
+          selectedCluster || undefined,
+          namespaceParams,
+          urlSearch || undefined,
+          !urlShowAll,
+          controller.signal,
+        )
+        if (generation !== requestGenerationRef.current) return
+        const responseData = Array.isArray(response.data) ? response.data : []
+        setTotal(response.total)
+        if (!urlSearch && urlShowAll && namespaceParams === undefined) {
+          onTotalChange?.(typeName, response.total)
+        }
+        if (reset) {
+          setPage(Math.max(1, Math.ceil(responseData.length / PAGE_SIZE)))
+          setReports(responseData)
+        } else {
+          setReports((prev) => {
+            const existingKeys = new Set(prev.map(reportIdentity))
+            const newReports = responseData.filter(
+              (report) => !existingKeys.has(reportIdentity(report)),
+            )
+            return [...prev, ...newReports]
+          })
+        }
+        setHasMore(
+          responseData.length === effectivePageSize && pageNum * effectivePageSize < response.total,
+        )
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") return
+        if (generation === requestGenerationRef.current && showLoadingState) {
+          setError(err instanceof Error ? err.message : "Failed to fetch reports")
+        }
+      } finally {
+        if (generation === requestGenerationRef.current) {
+          if (showLoadingState) setLoading(false)
+          setLoadingMore(false)
+          activeRequestRef.current = null
+        }
       }
-      if (reset) {
-        setPage(Math.max(1, Math.ceil(responseData.length / PAGE_SIZE)))
-        setReports(responseData)
-      } else {
-        setReports((prev) => {
-          const existingKeys = new Set(prev.map(reportIdentity))
-          const newReports = responseData.filter((report) => !existingKeys.has(reportIdentity(report)))
-          return [...prev, ...newReports]
-        })
-      }
-      setHasMore(responseData.length === effectivePageSize && (pageNum * effectivePageSize) < response.total)
-    } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") return
-      if (generation === requestGenerationRef.current && showLoadingState) {
-        setError(err instanceof Error ? err.message : "Failed to fetch reports")
-      }
-    } finally {
-      if (generation === requestGenerationRef.current) {
-        if (showLoadingState) setLoading(false)
-        setLoadingMore(false)
-        activeRequestRef.current = null
-      }
-    }
-  }, [typeName, selectedCluster, urlNamespaceValues, isNamespaced, urlSearch, urlShowAll, onTotalChange])
+    },
+    [
+      typeName,
+      selectedCluster,
+      urlNamespaceValues,
+      isNamespaced,
+      urlSearch,
+      urlShowAll,
+      onTotalChange,
+    ],
+  )
 
   const refreshLoadedReports = useCallback(async () => {
     const pagesToRefresh = Math.max(1, page)
     const namespacesToUse = urlNamespaceValues
-    const namespaceParams = isNamespaced && namespacesToUse.length > 0 && !namespacesToUse.includes("all")
-      ? namespacesToUse.join(",")
-      : undefined
+    const namespaceParams =
+      isNamespaced && namespacesToUse.length > 0 && !namespacesToUse.includes("all")
+        ? namespacesToUse.join(",")
+        : undefined
     const generation = requestGenerationRef.current + 1
     requestGenerationRef.current = generation
     activeRequestRef.current?.abort()
@@ -282,16 +329,18 @@ function ReportsListInternal({
 
     try {
       const responses = await Promise.all(
-        Array.from({ length: pagesToRefresh }, (_, index) => api.getReportsByType(
-          typeName,
-          index + 1,
-          PAGE_SIZE,
-          selectedCluster || undefined,
-          namespaceParams,
-          urlSearch || undefined,
-          !urlShowAll,
-          controller.signal
-        ))
+        Array.from({ length: pagesToRefresh }, (_, index) =>
+          api.getReportsByType(
+            typeName,
+            index + 1,
+            PAGE_SIZE,
+            selectedCluster || undefined,
+            namespaceParams,
+            urlSearch || undefined,
+            !urlShowAll,
+            controller.signal,
+          ),
+        ),
       )
       if (generation !== requestGenerationRef.current) return
 
@@ -325,7 +374,16 @@ function ReportsListInternal({
         activeRequestRef.current = null
       }
     }
-  }, [page, typeName, selectedCluster, urlNamespaceValues, isNamespaced, urlSearch, urlShowAll, onTotalChange])
+  }, [
+    page,
+    typeName,
+    selectedCluster,
+    urlNamespaceValues,
+    isNamespaced,
+    urlSearch,
+    urlShowAll,
+    onTotalChange,
+  ])
 
   // Fetch namespaces for the cluster
   const fetchNamespaces = useCallback(async (): Promise<string[]> => {
@@ -370,7 +428,8 @@ function ReportsListInternal({
       prevFiltersRef.current = `${namespaceParam}-${current.get("search") || ""}-${current.get("showAll") !== "false"}`
     }
     const applyNamespaceSelection = (namespaces: string[]) => {
-      const namespaceParam = namespaces.length > 0 && !namespaces.includes("all") ? namespaces.join(",") : null
+      const namespaceParam =
+        namespaces.length > 0 && !namespaces.includes("all") ? namespaces.join(",") : null
       setSelectedNamespaces(namespaces)
       updateUrlParamsRef.current({ namespace: namespaceParam })
       // Keep the filter-change watcher in sync with what we just wrote so the
@@ -382,7 +441,9 @@ function ReportsListInternal({
       const urlNsArray = urlNs ? urlNs.split(",").filter(Boolean) : []
       if (urlNsArray.length > 0) return urlNsArray
       if (!selectedCluster) return []
-      const savedNs = localStorage.getItem(`trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`)
+      const savedNs = localStorage.getItem(
+        `trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`,
+      )
       if (!savedNs) return []
       try {
         const parsed = JSON.parse(savedNs)
@@ -406,17 +467,24 @@ function ReportsListInternal({
 
         // Validate optimistically-used namespaces against the authoritative
         // list; a corrective refetch only happens when they actually differ.
-        let validNamespaces = initialNamespaces.filter((ns) => ns === "all" || availableNamespaces.includes(ns))
+        let validNamespaces = initialNamespaces.filter(
+          (ns) => ns === "all" || availableNamespaces.includes(ns),
+        )
         if (initialFromUrl && validNamespaces.length === 0) {
           // Preserve the legacy fallback: URL namespaces that no longer exist
           // degrade to the saved selection instead of clearing the filter.
           if (selectedCluster) {
-            const savedNs = localStorage.getItem(`trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`)
+            const savedNs = localStorage.getItem(
+              `trivy-ui-selected-namespaces-${typeName}-${selectedCluster}`,
+            )
             if (savedNs) {
               try {
                 const parsed = JSON.parse(savedNs)
                 if (Array.isArray(parsed)) {
-                  validNamespaces = parsed.filter((ns: unknown): ns is string => typeof ns === "string" && (ns === "all" || availableNamespaces.includes(ns)))
+                  validNamespaces = parsed.filter(
+                    (ns: unknown): ns is string =>
+                      typeof ns === "string" && (ns === "all" || availableNamespaces.includes(ns)),
+                  )
                 }
               } catch {
                 // ignore parse error
@@ -424,7 +492,10 @@ function ReportsListInternal({
             }
           }
         }
-        if (validNamespaces.length !== initialNamespaces.length || validNamespaces.some((ns, i) => ns !== initialNamespaces[i])) {
+        if (
+          validNamespaces.length !== initialNamespaces.length ||
+          validNamespaces.some((ns, i) => ns !== initialNamespaces[i])
+        ) {
           applyNamespaceSelection(validNamespaces)
           fetchReportsRef.current(1, true, validNamespaces)
         }
@@ -482,7 +553,7 @@ function ReportsListInternal({
           loadMore()
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     )
 
     const currentTarget = observerTarget.current
@@ -509,8 +580,6 @@ function ReportsListInternal({
         refresh()
       }
     }, AUTO_REFRESH_INTERVAL)
-
-
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -570,8 +639,8 @@ function ReportsListInternal({
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-16">
-        <Loader2 className="h-10 w-10 text-primary animate-spin mb-4" />
-        <div className="text-muted-foreground font-medium">Loading reports...</div>
+        <Loader2 className="mb-4 h-10 w-10 animate-spin text-primary" />
+        <div className="font-medium text-muted-foreground">Loading reports...</div>
       </div>
     )
   }
@@ -579,8 +648,8 @@ function ReportsListInternal({
   if (error) {
     return (
       <div className="flex flex-col items-center justify-center py-16">
-        <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
-        <div className="mb-4 text-destructive font-medium">Error: {error}</div>
+        <AlertTriangle className="mb-4 h-12 w-12 text-destructive" />
+        <div className="mb-4 font-medium text-destructive">Error: {error}</div>
         <Button onClick={() => fetchReports(1, true)}>Retry</Button>
       </div>
     )
@@ -594,13 +663,15 @@ function ReportsListInternal({
           <p className="text-sm text-muted-foreground">
             {urlShowAll ? (
               <>
-                Showing <span className="font-semibold text-foreground">{filteredReports.length}</span>
+                Showing{" "}
+                <span className="font-semibold text-foreground">{filteredReports.length}</span>
                 {hasMore && <span> (loaded {reports.length})</span>}
                 {total > 0 && <span> of {total} total</span>}
               </>
             ) : (
               <>
-                Showing <span className="font-semibold text-foreground">{filteredReports.length}</span>
+                Showing{" "}
+                <span className="font-semibold text-foreground">{filteredReports.length}</span>
                 <span> with issues</span>
                 {hasMore && <span> (loaded {reports.length})</span>}
                 {total > 0 && <span className="text-muted-foreground/70"> / {total} total</span>}
@@ -608,21 +679,33 @@ function ReportsListInternal({
             )}
           </p>
         </div>
-        <Button onClick={() => fetchReports(1, true)} variant="outline" size="sm" className="h-9 gap-2 px-3.5">
+        <Button
+          onClick={() => fetchReports(1, true)}
+          variant="outline"
+          size="sm"
+          className="h-9 gap-2 px-3.5"
+        >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
           </svg>
           Refresh
         </Button>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-end">
+      <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-end">
         {isNamespaced && (
           <div className="w-full sm:w-64">
-            <label className="mb-2 block text-sm font-medium text-muted-foreground">Namespace</label>
+            <label className="mb-2 block text-sm font-medium text-muted-foreground">
+              Namespace
+            </label>
             {!namespacesLoaded ? (
-              <div className="h-11 rounded-xl border bg-muted animate-pulse flex items-center justify-center">
+              <div className="flex h-11 animate-pulse items-center justify-center rounded-xl border bg-muted">
                 <span className="text-sm text-muted-foreground">Loading namespaces...</span>
               </div>
             ) : namespaces.length > 0 ? (
@@ -633,27 +716,31 @@ function ReportsListInternal({
                 placeholder="Select namespaces..."
               />
             ) : (
-              <div className="h-11 rounded-xl border bg-muted flex items-center justify-center">
+              <div className="flex h-11 items-center justify-center rounded-xl border bg-muted">
                 <span className="text-sm text-muted-foreground">No namespaces available</span>
               </div>
             )}
           </div>
         )}
-        <div className="flex-1 min-w-0 sm:min-w-[200px]">
+        <div className="min-w-0 flex-1 sm:min-w-[200px]">
           <label className="mb-2 block text-sm font-medium text-muted-foreground">Search</label>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground" />
             <input
               type="text"
-              className="w-full pl-10 pr-10 py-2.5 rounded-xl border bg-background text-sm outline-none focus:ring-2 focus:ring-primary/50 transition-shadow"
-              placeholder={isSingleClusterMode ? "Search by name, namespace..." : "Search by name, cluster, namespace..."}
+              className="w-full rounded-xl border bg-background py-2.5 pl-10 pr-10 text-sm outline-none transition-shadow focus:ring-2 focus:ring-primary/50"
+              placeholder={
+                isSingleClusterMode
+                  ? "Search by name, namespace..."
+                  : "Search by name, cluster, namespace..."
+              }
               value={searchInputValue}
               onChange={(e) => handleSearchChange(e.target.value)}
             />
             {searchInputValue && (
               <button
                 onClick={() => handleSearchChange("")}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 transform text-muted-foreground transition-colors hover:text-foreground"
                 title="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -661,14 +748,15 @@ function ReportsListInternal({
             )}
           </div>
         </div>
-        <div className="flex items-stretch sm:items-end gap-2">
+        <div className="flex items-stretch gap-2 sm:items-end">
           <Button
             onClick={() => handleShowAllChange(!urlShowAll)}
             variant={urlShowAll ? "outline" : "secondary"}
             size="sm"
             className={cn(
-              "h-11 px-3.5 gap-2 flex-1 sm:flex-initial text-xs font-medium transition-all",
-              !urlShowAll && "bg-amber-500/10 text-amber-700 border-amber-500/30 hover:bg-amber-500/20 dark:text-amber-400"
+              "h-11 flex-1 gap-2 px-3.5 text-xs font-medium transition-all sm:flex-initial",
+              !urlShowAll &&
+                "border-amber-500/30 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400",
             )}
             title={urlShowAll ? "Show only reports with issues" : "Show all reports"}
           >
@@ -689,12 +777,12 @@ function ReportsListInternal({
 
       {/* Reports Grid */}
       {filteredReports.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 rounded-2xl border bg-card/50">
-          <Shield className="h-16 w-16 text-muted-foreground/30 mb-4" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border bg-card/50 py-16">
+          <Shield className="mb-4 h-16 w-16 text-muted-foreground/30" />
           <div className="text-lg font-medium text-muted-foreground">
             {reports.length === 0 ? "No reports found" : "No reports match the filter"}
           </div>
-          <p className="text-sm text-muted-foreground/70 mt-1">
+          <p className="mt-1 text-sm text-muted-foreground/70">
             Try adjusting your search or filter criteria
           </p>
         </div>
@@ -704,57 +792,71 @@ function ReportsListInternal({
             {filteredReports.map((report) => {
               const reportId = reportIdentity(report)
               const counts = getSummaryCounts(report)
-              const hasSeverity = counts && (counts.critical > 0 || counts.high > 0 || counts.medium > 0 || counts.low > 0)
+              const hasSeverity =
+                counts &&
+                (counts.critical > 0 || counts.high > 0 || counts.medium > 0 || counts.low > 0)
               const workloadKind = extractWorkloadKind(report.name)
 
               return (
                 <div
                   key={reportId}
-                  className="group relative rounded-xl border bg-card p-4 transition-all duration-200 hover:shadow-lg hover:border-primary/30 hover:-translate-y-0.5 cursor-pointer"
+                  className="group relative cursor-pointer rounded-xl border bg-card p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
                   onClick={() => onSelectReport(report)}
                 >
                   <div className="flex items-center justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2.5 mb-2 flex-wrap">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex flex-wrap items-center gap-2.5">
                         {workloadKind && (
-                          <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground border">
+                          <span className="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
                             {workloadKind}
                           </span>
                         )}
-                        <span className="font-semibold text-base truncate">{report.name}</span>
+                        <span className="truncate text-base font-semibold">{report.name}</span>
                         {hasSeverity ? (
                           <div className="flex items-center gap-1.5">
                             {counts.critical > 0 && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-400 text-xs font-medium" title={`${counts.critical} Critical`}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 severity-pulse" />
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                title={`${counts.critical} Critical`}
+                              >
+                                <span className="severity-pulse h-1.5 w-1.5 rounded-full bg-red-500" />
                                 <span>{counts.critical}</span>
                                 <span className="text-[9px] font-bold opacity-75">CRIT</span>
                               </span>
                             )}
                             {counts.high > 0 && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-400 text-xs font-medium" title={`${counts.high} High`}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-1.5 py-0.5 text-xs font-medium text-orange-700 dark:bg-orange-950/50 dark:text-orange-400"
+                                title={`${counts.high} High`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
                                 <span>{counts.high}</span>
                                 <span className="text-[9px] font-bold opacity-75">HIGH</span>
                               </span>
                             )}
                             {counts.medium > 0 && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-yellow-100 dark:bg-yellow-950/50 text-yellow-700 dark:text-yellow-400 text-xs font-medium" title={`${counts.medium} Medium`}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" />
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-1.5 py-0.5 text-xs font-medium text-yellow-700 dark:bg-yellow-950/50 dark:text-yellow-400"
+                                title={`${counts.medium} Medium`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-yellow-500" />
                                 <span>{counts.medium}</span>
                                 <span className="text-[9px] font-bold opacity-75">MED</span>
                               </span>
                             )}
                             {counts.low > 0 && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 text-xs font-medium" title={`${counts.low} Low`}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-400"
+                                title={`${counts.low} Low`}
+                              >
+                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                 <span>{counts.low}</span>
                                 <span className="text-[9px] font-bold opacity-75">LOW</span>
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Clean
                           </span>
@@ -763,40 +865,82 @@ function ReportsListInternal({
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                         {!isSingleClusterMode && (
                           <button
-                            onClick={(e) => copyToClipboard(report.cluster, `cluster-${reportId}`, e)}
-                            className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
+                            onClick={(e) =>
+                              copyToClipboard(report.cluster, `cluster-${reportId}`, e)
+                            }
+                            className="inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground"
                             title="Click to copy cluster name"
                           >
                             {copiedField === `cluster-${reportId}` ? (
                               <Check className="h-3.5 w-3.5 text-green-500" />
                             ) : (
-                              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                              <svg
+                                className="h-3.5 w-3.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                                />
                               </svg>
                             )}
-                            <span className={copiedField === `cluster-${reportId}` ? "text-green-500" : ""}>{report.cluster}</span>
+                            <span
+                              className={
+                                copiedField === `cluster-${reportId}` ? "text-green-500" : ""
+                              }
+                            >
+                              {report.cluster}
+                            </span>
                           </button>
                         )}
                         {report.namespace && (
                           <button
                             onClick={(e) => copyToClipboard(report.namespace!, `ns-${reportId}`, e)}
-                            className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
+                            className="inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-foreground"
                             title="Click to copy namespace"
                           >
                             {copiedField === `ns-${reportId}` ? (
                               <Check className="h-3.5 w-3.5 text-green-500" />
                             ) : (
-                              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                              <svg
+                                className="h-3.5 w-3.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
+                                />
                               </svg>
                             )}
-                            <span className={copiedField === `ns-${reportId}` ? "text-green-500" : ""}>{report.namespace}</span>
+                            <span
+                              className={copiedField === `ns-${reportId}` ? "text-green-500" : ""}
+                            >
+                              {report.namespace}
+                            </span>
                           </button>
                         )}
                         {report.updated_at && (
                           <span className="inline-flex items-center gap-1">
-                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            <svg
+                              className="h-3.5 w-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
+                              />
                             </svg>
                             {new Date(report.updated_at).toLocaleString()}
                           </span>
@@ -804,11 +948,11 @@ function ReportsListInternal({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 flex-shrink-0">
+                    <div className="flex flex-shrink-0 items-center gap-1">
                       {/* Share Button */}
                       <button
                         onClick={(e) => copyReportLink(report, e)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground"
+                        className="rounded-lg p-2 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
                         title="Copy link to this report"
                       >
                         {copiedReportId === reportId ? (
@@ -817,13 +961,12 @@ function ReportsListInternal({
                           <Share2 className="h-4 w-4" />
                         )}
                       </button>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground/30 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground/30 transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
                     </div>
                   </div>
                 </div>
               )
             })}
-
           </div>
           {hasMore && (
             <div ref={observerTarget} className="flex items-center justify-center py-6">
@@ -842,7 +985,7 @@ function ReportsListInternal({
       {showScrollTop && (
         <Button
           onClick={scrollToTop}
-          className="fixed bottom-8 right-8 rounded-full w-12 h-12 shadow-lg z-40"
+          className="fixed bottom-8 right-8 z-40 h-12 w-12 rounded-full shadow-lg"
           size="icon"
           variant="default"
         >

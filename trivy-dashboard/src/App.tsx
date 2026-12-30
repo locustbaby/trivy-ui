@@ -55,7 +55,9 @@ function App() {
   if (state === "loading") {
     return (
       <>
-        <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading...</div>
+        <div className="flex min-h-screen items-center justify-center text-muted-foreground">
+          Loading...
+        </div>
         <ToastHost />
       </>
     )
@@ -71,7 +73,9 @@ function App() {
   if (state === "unavailable") {
     return (
       <CustomErrorPage>
-        <div className="flex min-h-screen items-center justify-center text-destructive">Authentication service is unavailable. Please try again later.</div>
+        <div className="flex min-h-screen items-center justify-center text-destructive">
+          Authentication service is unavailable. Please try again later.
+        </div>
         <ToastHost />
       </CustomErrorPage>
     )
@@ -79,7 +83,16 @@ function App() {
 
   return (
     <ErrorBoundary>
-      <Dashboard username={username} onLogout={() => { invalidateCached(); api.logout().finally(() => { setUsername(undefined); setState("login") }) }} />
+      <Dashboard
+        username={username}
+        onLogout={() => {
+          invalidateCached()
+          api.logout().finally(() => {
+            setUsername(undefined)
+            setState("login")
+          })
+        }}
+      />
       <ToastHost />
     </ErrorBoundary>
   )

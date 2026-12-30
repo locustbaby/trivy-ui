@@ -48,45 +48,49 @@ export function ReportDetails({
   const requestGenerationRef = useRef(0)
   const activeRequestRef = useRef<AbortController | null>(null)
 
-  const loadReport = useCallback((showLoading: boolean, replaceReport: boolean = false) => {
-    const generation = ++requestGenerationRef.current
-    activeRequestRef.current?.abort()
-    const controller = new AbortController()
-    activeRequestRef.current = controller
-    setError(undefined)
-    setErrorStatus(undefined)
-    if (showLoading) {
-      setLoading(true)
-    }
-    if (replaceReport) {
-      setReport(null)
-    }
+  const loadReport = useCallback(
+    (showLoading: boolean, replaceReport: boolean = false) => {
+      const generation = ++requestGenerationRef.current
+      activeRequestRef.current?.abort()
+      const controller = new AbortController()
+      activeRequestRef.current = controller
+      setError(undefined)
+      setErrorStatus(undefined)
+      if (showLoading) {
+        setLoading(true)
+      }
+      if (replaceReport) {
+        setReport(null)
+      }
 
-    api.getReportDetails(cluster || "", namespace || "", typeName, reportName, controller.signal)
-      .then((data) => {
-        if (generation !== requestGenerationRef.current) return
-        setReport(data)
-        setLoading(false)
-      })
-      .catch((err) => {
-        if (err instanceof Error && err.name === "AbortError") return
-        if (generation !== requestGenerationRef.current) return
-        const message = err instanceof Error ? err.message : "Failed to fetch report details"
-        if (showLoading) {
-          setError(message)
-          setErrorStatus(err instanceof ApiError ? err.status : undefined)
-        } else {
-          // Background refresh failed; surface it without wiping the view.
-          toast(`Could not refresh report details: ${message}`, "error")
-        }
-        setLoading(false)
-      })
-      .finally(() => {
-        if (generation === requestGenerationRef.current) {
-          activeRequestRef.current = null
-        }
-      })
-  }, [cluster, namespace, typeName, reportName])
+      api
+        .getReportDetails(cluster || "", namespace || "", typeName, reportName, controller.signal)
+        .then((data) => {
+          if (generation !== requestGenerationRef.current) return
+          setReport(data)
+          setLoading(false)
+        })
+        .catch((err) => {
+          if (err instanceof Error && err.name === "AbortError") return
+          if (generation !== requestGenerationRef.current) return
+          const message = err instanceof Error ? err.message : "Failed to fetch report details"
+          if (showLoading) {
+            setError(message)
+            setErrorStatus(err instanceof ApiError ? err.status : undefined)
+          } else {
+            // Background refresh failed; surface it without wiping the view.
+            toast(`Could not refresh report details: ${message}`, "error")
+          }
+          setLoading(false)
+        })
+        .finally(() => {
+          if (generation === requestGenerationRef.current) {
+            activeRequestRef.current = null
+          }
+        })
+    },
+    [cluster, namespace, typeName, reportName],
+  )
 
   const handleRetry = useCallback(() => {
     loadReport(true, false)
@@ -178,14 +182,14 @@ export function ReportDetails({
   const summary = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return null
     return reportData.summary && typeof reportData.summary === "object"
-      ? reportData.summary as Summary
+      ? (reportData.summary as Summary)
       : null
   }, [reportData])
 
   const artifact = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return null
     return reportData.artifact && typeof reportData.artifact === "object"
-      ? reportData.artifact as JsonObject
+      ? (reportData.artifact as JsonObject)
       : null
   }, [reportData])
 
@@ -239,23 +243,23 @@ export function ReportDetails({
   const scanner = useMemo(() => {
     if (!reportData || typeof reportData !== "object") return null
     return reportData.scanner && typeof reportData.scanner === "object"
-      ? reportData.scanner as JsonObject
+      ? (reportData.scanner as JsonObject)
       : null
   }, [reportData])
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-4xl max-h-[90vh] rounded-2xl border bg-card shadow-2xl overflow-hidden"
+        className="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl border bg-card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b px-4 py-2.5 bg-gradient-to-r from-card to-muted/30">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="p-1.5 rounded-lg bg-primary/10 flex-shrink-0">
+        <div className="flex items-center justify-between border-b bg-gradient-to-r from-card to-muted/30 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex-shrink-0 rounded-lg bg-primary/10 p-1.5">
               <svg
                 className="h-4 w-4 text-primary"
                 fill="none"
@@ -272,14 +276,17 @@ export function ReportDetails({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-semibold leading-tight">{displayTypeName}</h2>
-              <p className="text-xs text-muted-foreground truncate max-w-[400px]">
-                {reportName}
-              </p>
+              <p className="max-w-[400px] truncate text-xs text-muted-foreground">{reportName}</p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 flex-shrink-0">
+          <div className="flex flex-shrink-0 items-center gap-1.5">
             {shareUrl && (
-              <Button onClick={handleCopyLink} variant="outline" size="sm" className="gap-1.5 h-8 px-2.5">
+              <Button
+                onClick={handleCopyLink}
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-2.5"
+              >
                 {copied ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-green-500" />
@@ -293,36 +300,43 @@ export function ReportDetails({
                 )}
               </Button>
             )}
-            <Button onClick={onClose} variant="ghost" size="icon" className="rounded-full h-8 w-8">
+            <Button onClick={onClose} variant="ghost" size="icon" className="h-8 w-8 rounded-full">
               <X className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto p-4 max-h-[calc(90vh-56px)] scrollbar-thin">
+        <div className="scrollbar-thin max-h-[calc(90vh-56px)] overflow-y-auto p-4">
           {loading && (
             <div className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+              <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
               <p className="text-sm text-muted-foreground">Loading report details...</p>
             </div>
           )}
           {error && (
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="p-3 rounded-full bg-destructive/10 mb-3">
+              <div className="mb-3 rounded-full bg-destructive/10 p-3">
                 <X className="h-6 w-6 text-destructive" />
               </div>
-              <div className="mb-3 text-sm text-destructive font-medium">
-                {errorStatus === 403 ? "Access denied" : errorStatus === 503 ? "Service unavailable" : `Error: ${error}`}
+              <div className="mb-3 text-sm font-medium text-destructive">
+                {errorStatus === 403
+                  ? "Access denied"
+                  : errorStatus === 503
+                    ? "Service unavailable"
+                    : `Error: ${error}`}
               </div>
-              <Button onClick={handleRetry} size="sm">Retry</Button>
+              <Button onClick={handleRetry} size="sm">
+                Retry
+              </Button>
             </div>
           )}
           {report && !loading && !error && (
             <div className="space-y-3">
               {report.stale && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
-                  This detail is from the local cache and may be stale because the cluster is currently unavailable.
+                  This detail is from the local cache and may be stale because the cluster is
+                  currently unavailable.
                 </div>
               )}
               <ReportInfoCard
@@ -336,9 +350,7 @@ export function ReportDetails({
 
               {summary && <SummaryCard summary={summary} />}
 
-              {hasVulnerabilitiesType && (
-                <VulnerabilitySection vulnerabilities={vulnerabilities} />
-              )}
+              {hasVulnerabilitiesType && <VulnerabilitySection vulnerabilities={vulnerabilities} />}
 
               {checks.length > 0 && <ChecksSection checks={checks} />}
             </div>

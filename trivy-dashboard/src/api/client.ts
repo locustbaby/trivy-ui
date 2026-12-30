@@ -1,6 +1,4 @@
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  ""
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ""
 
 export interface ApiResponse<T> {
   code: number
@@ -154,10 +152,20 @@ async function fetchApi<T>(url: string, signal?: AbortSignal): Promise<T> {
     } else if (response.status === 503) {
       window.dispatchEvent(new CustomEvent("trivy-ui:service-unavailable"))
     }
-    throw new ApiError(response.status, result.message || `HTTP error! status: ${response.status}`, result.error?.type, result.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result.message || `HTTP error! status: ${response.status}`,
+      result.error?.type,
+      result.error?.requestId,
+    )
   }
   if (result.code !== 0) {
-    throw new ApiError(response.status, result.message || "API error", result.error?.type, result.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result.message || "API error",
+      result.error?.type,
+      result.error?.requestId,
+    )
   }
   return result.data as T
 }
@@ -186,33 +194,64 @@ async function sendAuth<T>(url: string, body?: unknown): Promise<T> {
     } else if (response.status === 503) {
       window.dispatchEvent(new CustomEvent("trivy-ui:service-unavailable"))
     }
-    throw new ApiError(response.status, result.message || `HTTP error! status: ${response.status}`, result.error?.type, result.error?.requestId)
+    throw new ApiError(
+      response.status,
+      result.message || `HTTP error! status: ${response.status}`,
+      result.error?.type,
+      result.error?.requestId,
+    )
   }
   return result.data as T
 }
 
 export const api = {
   getAuthMe: async (): Promise<AuthMe> => {
-    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, { credentials: "include", cache: "no-store" })
-    const result: ApiResponse<AuthMe> = await response.json().catch(() => ({ message: "Request failed" }))
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+      credentials: "include",
+      cache: "no-store",
+    })
+    const result: ApiResponse<AuthMe> = await response
+      .json()
+      .catch(() => ({ message: "Request failed" }))
     if (!response.ok && response.status !== 401) {
-      throw new ApiError(response.status, result.message || `HTTP error! status: ${response.status}`, result.error?.type, result.error?.requestId)
+      throw new ApiError(
+        response.status,
+        result.message || `HTTP error! status: ${response.status}`,
+        result.error?.type,
+        result.error?.requestId,
+      )
     }
-    return result.data || { enabled: true, mode: "local", authenticated: false, provider: "local", methods: ["password"] }
+    return (
+      result.data || {
+        enabled: true,
+        mode: "local",
+        authenticated: false,
+        provider: "local",
+        methods: ["password"],
+      }
+    )
   },
 
-  login: (username: string, password: string) => sendAuth<{ username: string }>("/api/v1/auth/login", { username, password }),
+  login: (username: string, password: string) =>
+    sendAuth<{ username: string }>("/api/v1/auth/login", { username, password }),
 
-  oidcLoginUrl: (returnTo: string) => `${API_BASE_URL}/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`,
+  oidcLoginUrl: (returnTo: string) =>
+    `${API_BASE_URL}/api/v1/auth/oidc/login?returnTo=${encodeURIComponent(returnTo)}`,
 
   logout: () => sendAuth<void>("/api/v1/auth/logout"),
 
   getOverview: (cluster?: string, signal?: AbortSignal): Promise<ClusterOverview> => {
-    const url = cluster ? `/api/v1/overview?cluster=${encodeURIComponent(cluster)}` : "/api/v1/overview"
+    const url = cluster
+      ? `/api/v1/overview?cluster=${encodeURIComponent(cluster)}`
+      : "/api/v1/overview"
     return fetchApi<ClusterOverview>(url, signal)
   },
 
-  getOverviewTrends: (cluster?: string, days: number = 30, signal?: AbortSignal): Promise<TrendRecord[]> => {
+  getOverviewTrends: (
+    cluster?: string,
+    days: number = 30,
+    signal?: AbortSignal,
+  ): Promise<TrendRecord[]> => {
     let url = `/api/v1/overview/trends?days=${days}`
     if (cluster) url += `&cluster=${encodeURIComponent(cluster)}`
     return fetchApi<TrendRecord[]>(url, signal)
@@ -239,7 +278,7 @@ export const api = {
     namespace?: string,
     search?: string,
     onlyVulnerable?: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<PaginatedResponse<Report>> => {
     const params = new URLSearchParams()
     if (page) params.set("page", page.toString())
@@ -258,7 +297,7 @@ export const api = {
     namespace: string,
     typeName: string,
     reportName: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ): Promise<Report> => {
     const namespaceSegment = namespace || CLUSTER_SCOPED_NAMESPACE
     const url = `/api/v1/reports/${encodeURIComponent(cluster)}/${encodeURIComponent(typeName)}/${encodeURIComponent(namespaceSegment)}/${encodeURIComponent(reportName)}`

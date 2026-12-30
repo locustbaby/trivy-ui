@@ -38,9 +38,7 @@ export function MultiCombobox({
       setFilteredOptions(options)
     } else {
       setFilteredOptions(
-        options.filter((option) =>
-          option.label.toLowerCase().includes(inputValue.toLowerCase())
-        )
+        options.filter((option) => option.label.toLowerCase().includes(inputValue.toLowerCase())),
       )
     }
   }, [inputValue, options])
@@ -94,10 +92,10 @@ export function MultiCombobox({
         variant="outline"
         role="combobox"
         aria-expanded={open}
-        className="w-full justify-between min-h-10 h-auto py-2"
+        className="h-auto min-h-10 w-full justify-between py-2"
         onClick={() => setOpen(!open)}
       >
-        <div className="flex flex-wrap gap-1 flex-1 text-left">
+        <div className="flex flex-1 flex-wrap gap-1 text-left">
           {selectedOptions.length === 0 ? (
             <span className="text-muted-foreground">{placeholder}</span>
           ) : (
@@ -117,7 +115,7 @@ export function MultiCombobox({
                   }}
                   role="button"
                   tabIndex={0}
-                  className="hover:bg-primary/20 rounded-full p-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="cursor-pointer rounded-full p-0.5 hover:bg-primary/20 focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -146,9 +144,7 @@ export function MultiCombobox({
           />
           <div className="max-h-60 overflow-auto">
             {filteredOptions.length === 0 ? (
-              <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                No results found.
-              </div>
+              <div className="px-2 py-1.5 text-sm text-muted-foreground">No results found.</div>
             ) : (
               filteredOptions.map((option) => {
                 const isSelected = value.includes(option.value)
@@ -157,15 +153,12 @@ export function MultiCombobox({
                     key={option.value}
                     className={cn(
                       "relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                      isSelected && "bg-accent"
+                      isSelected && "bg-accent",
                     )}
                     onClick={() => handleToggle(option.value)}
                   >
                     <Check
-                      className={cn(
-                        "mr-2 h-4 w-4",
-                        isSelected ? "opacity-100" : "opacity-0"
-                      )}
+                      className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")}
                     />
                     {option.label}
                   </button>
