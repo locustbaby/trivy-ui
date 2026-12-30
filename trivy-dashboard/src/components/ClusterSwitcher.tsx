@@ -39,8 +39,7 @@ export function ClusterSwitcher({ clusters, selected, onSelect }: ClusterSwitche
           aria-label="Select cluster"
           aria-expanded={open}
           title={selected ?? ALL}
-          disabled={clusters.length < 2}
-          className="disabled:opacity-100 group-data-[collapsible=icon]:justify-center"
+          className="group-data-[collapsible=icon]:justify-center"
         >
           <Server />
           <span className="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
@@ -49,9 +48,7 @@ export function ClusterSwitcher({ clusters, selected, onSelect }: ClusterSwitche
               <span className="truncate text-xs text-muted-foreground">{syncLabel(current)}</span>
             )}
           </span>
-          {clusters.length > 1 && (
-            <ChevronsUpDown className="group-data-[collapsible=icon]:hidden" />
-          )}
+          <ChevronsUpDown className="group-data-[collapsible=icon]:hidden" />
         </SidebarMenuButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="p-0">

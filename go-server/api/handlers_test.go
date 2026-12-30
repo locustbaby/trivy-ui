@@ -77,7 +77,7 @@ func TestParseQueryParams_InvalidPageSizeFallsBackToDefault(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// hasVulnerabilities / extractSummaryCounts: numeric variants coming from
+// hasVulnerabilities / countSeverities: numeric variants coming from
 // JSON decoding (float64), direct construction (int) and cache snapshots
 // (int64) must all be recognised.
 // ---------------------------------------------------------------------------
@@ -112,19 +112,18 @@ func TestHasVulnerabilities_NumericVariants(t *testing.T) {
 	}
 }
 
-func TestExtractSummaryCounts_NumericVariants(t *testing.T) {
+func TestCountSeverities_NumericVariants(t *testing.T) {
 	report := summaryReport(map[string]interface{}{
 		"criticalCount": float64(4),
 		"highCount":     5,
 		"mediumCount":   int64(6),
 		"lowCount":      7.9,
 	})
-	critical, high, medium, low := extractSummaryCounts(report)
-	if critical != 4 || high != 5 || medium != 6 || low != 7 {
-		t.Fatalf("got (%d,%d,%d,%d), want (4,5,6,7)", critical, high, medium, low)
+	if got := countSeverities(report); got != (SeverityTotals{Critical: 4, High: 5, Medium: 6, Low: 7}) {
+		t.Fatalf("got %+v", got)
 	}
-	if c, h2, m, l := extractSummaryCounts(Report{}); c != 0 || h2 != 0 || m != 0 || l != 0 {
-		t.Fatalf("nil data should yield zeros, got (%d,%d,%d,%d)", c, h2, m, l)
+	if got := countSeverities(Report{}); got.any() {
+		t.Fatalf("nil data should yield zeros, got %+v", got)
 	}
 }
 

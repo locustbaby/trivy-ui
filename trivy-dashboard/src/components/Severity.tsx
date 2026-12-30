@@ -1,5 +1,12 @@
-import { CircleAlert, Info, ShieldAlert, TriangleAlert, type LucideIcon } from "lucide-react"
-import type { SeverityTotals } from "../api/client"
+import {
+  CircleAlert,
+  CircleHelp,
+  Info,
+  ShieldAlert,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react"
+import type { SeverityTotals, TypeBreakdown } from "../api/client"
 import {
   SEVERITIES,
   severityBadge,
@@ -20,6 +27,7 @@ const ICONS: Record<FindingSeverity, LucideIcon> = {
   high: TriangleAlert,
   medium: CircleAlert,
   low: Info,
+  unknown: CircleHelp,
 }
 
 function SeverityIcon({ severity }: { severity: FindingSeverity }) {
@@ -27,11 +35,24 @@ function SeverityIcon({ severity }: { severity: FindingSeverity }) {
   return <Icon className={cn("h-5 w-5", severityText(severity))} />
 }
 
-export function SeverityCards({ totals }: { totals: SeverityTotals }) {
+interface SeverityCardsProps {
+  totals: SeverityTotals
+  types: Record<string, TypeBreakdown>
+}
+
+/** Totals cover every report type, so each says how many of them are vulnerabilities. */
+export function SeverityCards({ totals, types }: SeverityCardsProps) {
+  const vulnerabilities = (severity: FindingSeverity) =>
+    Object.entries(types)
+      .filter(([type]) => type.includes("vulnerabilityreports"))
+      .reduce((sum, [, counts]) => sum + counts[severity], 0)
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
       {SEVERITIES.map((severity) => (
-        <Card key={severity} className={severityCard(severity)}>
+        <Card
+          key={severity}
+          className={cn(severityCard(severity), "last:col-span-2 lg:last:col-span-1")}
+        >
           <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium capitalize">{severity}</CardTitle>
             <SeverityIcon severity={severity} />
@@ -40,6 +61,7 @@ export function SeverityCards({ totals }: { totals: SeverityTotals }) {
             <div className={cn("text-2xl font-bold tabular-nums", severityText(severity))}>
               {totals[severity].toLocaleString()}
             </div>
+            <p className="text-xs">{vulnerabilities(severity).toLocaleString()} vulnerabilities</p>
           </CardContent>
         </Card>
       ))}

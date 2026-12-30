@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 
 	"trivy-ui/auth"
@@ -208,7 +209,11 @@ func (r *Router) Setup(staticPath string) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	})
 
-	r.mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	if envEnabled("ENABLE_SWAGGER") {
+		r.mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	} else {
+		r.mux.Handle("/swagger/", http.NotFoundHandler())
+	}
 
 	r.mux.HandleFunc("/api/v1/error-page", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method != http.MethodGet && req.Method != http.MethodOptions {
@@ -241,10 +246,19 @@ func (r *Router) Setup(staticPath string) {
 	r.mux.HandleFunc("/readyz", r.handler.ReadinessCheck)
 
 	// 缓存统计端点
-	r.mux.HandleFunc("/api/cache/stats", r.handler.GetCacheStats)
+	if envEnabled("ENABLE_CACHE_STATS") {
+		r.mux.HandleFunc("/api/cache/stats", r.handler.GetCacheStats)
+	} else {
+		r.mux.Handle("/api/cache/stats", http.NotFoundHandler())
+	}
 
 	r.mux.HandleFunc("/", SpaHandler(staticPath))
 
+}
+
+func envEnabled(name string) bool {
+	enabled, _ := strconv.ParseBool(strings.TrimSpace(os.Getenv(name)))
+	return enabled
 }
 
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {

@@ -53,7 +53,7 @@ export interface ReportRef {
   name: string
 }
 
-export const SORT_KEYS = ["critical", "high", "medium", "low", "scanned"] as const
+export const SORT_KEYS = ["critical", "high", "medium", "low", "unknown", "scanned"] as const
 export type SortKey = (typeof SORT_KEYS)[number]
 
 /** The highest count or the newest scan comes first, unless ascending. */
@@ -87,6 +87,8 @@ export interface SeverityTotals {
   high: number
   medium: number
   low: number
+  /** Findings without a severity. */
+  unknown: number
 }
 
 export interface TypeBreakdown extends SeverityTotals {
