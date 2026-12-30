@@ -102,7 +102,6 @@ export interface WorkloadSummary {
   cluster: string
   namespace: string
   name: string
-  kind?: string
   resource?: string
   container?: string
   type: string

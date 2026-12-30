@@ -8,7 +8,7 @@ import {
 } from "../api/client"
 import { queries } from "../lib/queries"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { owner, scannedName } from "../lib/reportSummary"
+import { scannedName } from "../lib/reportSummary"
 import type { FindingSeverity } from "../lib/severity"
 import { LinkRow } from "./LinkRow"
 import { SeverityCards, SeverityCells, SeverityHeads } from "./Severity"
@@ -107,10 +107,7 @@ export function OverviewDashboard({
           {workloads.map((workload) => (
             <LinkRow
               key={[workload.namespace, workload.type, workload.name].join("/")}
-              title={scannedName(
-                owner(workload.kind ?? "", workload.resource ?? workload.name).name,
-                workload.container,
-              )}
+              title={scannedName(workload.resource ?? workload.name, workload.container)}
               hint={workload.name}
               detail={[workload.namespace, reportTypeStyle(workload.type).title]
                 .filter(Boolean)
