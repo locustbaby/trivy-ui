@@ -202,6 +202,9 @@ func stripLargeFields(obj interface{}) (interface{}, error) {
 	}
 
 	if reportObj, hasReport := u.Object["report"].(map[string]interface{}); hasReport {
+		if findings, ok := readFindings(reportObj); ok {
+			u.Object[findingsKey] = findings
+		}
 		stripped := make(map[string]interface{})
 		for _, key := range []string{"summary", "artifact", "scanner", "registry", "updateTimestamp"} {
 			if v, exists := reportObj[key]; exists {
@@ -267,6 +270,7 @@ func (m *ReportInformerManager) convertToReport(reportType config.ReportKind, ob
 	// Extract only summary data for cache, not full details (vulnerabilities, components, etc.)
 	// This significantly reduces memory usage and avoids stream errors for large reports like SBOM
 	summaryData := m.extractSummaryData(obj.Object)
+	findings, _ := obj.Object[findingsKey].(Findings)
 
 	return &Report{
 		Type:            reportType.Name,
@@ -276,6 +280,7 @@ func (m *ReportInformerManager) convertToReport(reportType config.ReportKind, ob
 		ResourceVersion: obj.GetResourceVersion(),
 		Status:          status,
 		Data:            summaryData,
+		Findings:        findings,
 	}
 }
 

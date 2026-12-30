@@ -102,6 +102,8 @@ Tokens work on the MCP endpoint only, not on the REST API.
 |---|---|
 | `list_clusters` | Clusters with their namespaces and report types |
 | `get_overview` | Findings by severity and type, and the workloads with the most critical ones |
+| `list_vulnerabilities` | Every vulnerability once, with the containers and images it affects |
+| `get_vulnerability` | Where one vulnerability is and which version fixes it |
 | `list_reports` | Reports with their finding counts, by type, cluster, namespace or name |
 | `get_report` | The findings of one report, by severity or only those with a fix |
 

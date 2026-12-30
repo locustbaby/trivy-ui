@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { TriangleAlert } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
 import { queries } from "../lib/queries"
+import { useSearchText } from "../lib/useSearchText"
 import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
 import { PRESSED } from "../lib/utils"
 import { ReportsList } from "./ReportsList"
@@ -10,8 +10,6 @@ import { TypeFilter } from "./TypeFilter"
 import { SearchInput } from "./SearchInput"
 import { EmptyState, LoadingState } from "./States"
 import { Toggle } from "./ui/toggle"
-
-const SEARCH_DELAY = 300
 
 interface NamespacePageProps {
   cluster: string
@@ -32,22 +30,13 @@ export function NamespacePage({
 }: NamespacePageProps) {
   const clusterLevel = namespaces[0] === CLUSTER_SCOPED_NAMESPACE
   const everywhere = namespaces[0] === ALL_NAMESPACES
-  const [typed, setTyped] = useState({ search: view.search, from: view.search })
-  // Text from the URL wins after navigation, such as the back button.
-  const search = typed.from === view.search ? typed.search : view.search
-  const setSearch = (value: string) => setTyped({ search: value, from: view.search })
+  const [search, setSearch] = useSearchText(view.search, onUpdate)
 
   // The types of the last place stay until those of the next one are known.
   const stats = useQuery({
     ...queries.overview(cluster, everywhere ? undefined : namespaces),
     placeholderData: keepPreviousData,
   })
-
-  useEffect(() => {
-    if (search === view.search) return
-    const timer = window.setTimeout(() => onUpdate({ search }, { replace: true }), SEARCH_DELAY)
-    return () => window.clearTimeout(timer)
-  }, [search, view.search, onUpdate])
 
   // The operator installs every report type, also those whose scan is turned off.
   const reported = stats.data?.scan_types_breakdown

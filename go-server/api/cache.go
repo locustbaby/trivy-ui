@@ -1542,6 +1542,7 @@ func (c *CacheUpdaterImpl) SetReport(cluster, namespace, reportType, name string
 		ResourceVersion: report.ResourceVersion,
 		Status:          report.Status,
 		Data:            report.Data,
+		Findings:        report.Findings,
 		UpdatedAt:       time.Now(),
 	}
 	apiReport.Ref = ReportRef{Cluster: cluster, Namespace: namespace, Type: reportType, Name: name}
@@ -1550,7 +1551,8 @@ func (c *CacheUpdaterImpl) SetReport(cluster, namespace, reportType, name string
 	previous, found := cache.Get(key)
 	if found {
 		if previousReport, ok := decodeReportValue(previous); ok {
-			if previousReport.ResourceVersion == apiReport.ResourceVersion && !previousReport.Stale {
+			hasFindings := previousReport.Findings != nil || apiReport.Findings == nil
+			if previousReport.ResourceVersion == apiReport.ResourceVersion && !previousReport.Stale && hasFindings {
 				return
 			}
 			if hasVulnerabilitiesInReport(previousReport) != hasVulnerabilitiesInReport(apiReport) {

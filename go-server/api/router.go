@@ -72,6 +72,10 @@ func (r *Router) Setup(staticPath string) {
 		}
 	})
 
+	r.mux.HandleFunc("GET /api/v1/vulnerabilities", r.handler.GetVulnerabilities)
+	r.mux.HandleFunc("GET /api/v1/vulnerabilities/{id}", r.handler.GetVulnerability)
+	r.mux.HandleFunc("GET /api/v1/images", r.handler.GetImages)
+
 	r.mux.HandleFunc("/api/v1/reports", func(w http.ResponseWriter, req *http.Request) {
 		if req.Method == http.MethodGet || req.Method == http.MethodOptions {
 			r.handler.GetReportsV1(w, req)

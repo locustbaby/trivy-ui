@@ -241,6 +241,7 @@ type Report struct {
 	ResourceVersion string      `json:"resourceVersion,omitempty"`
 	Status          string      `json:"status,omitempty"`
 	Data            interface{} `json:"data"`
+	Findings        Findings    `json:"-"`
 }
 
 func (c *Client) GetReportsByType(ctx context.Context, reportType config.ReportKind, namespace string) ([]Report, error) {
