@@ -1,17 +1,19 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react"
-import { api, ApiError, type Report } from "../api/client"
+import { useState, useEffect, useMemo, useCallback } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { ApiError } from "../api/client"
+import { queries } from "../lib/queries"
 import { Button } from "./ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog"
+import { ErrorState, LoadingState } from "./ui/state"
 import { TypeIcon } from "./ui/type-icon"
-import { X, Loader2, Check, Share2 } from "lucide-react"
+import { Check, Share2 } from "lucide-react"
 import { ReportInfoCard } from "./reports/ReportInfoCard"
 import { SummaryCard } from "./reports/SummaryCard"
 import { VulnerabilitySection, type Vulnerability } from "./reports/VulnerabilitySection"
 import { ChecksSection, type Check as ReportCheck } from "./reports/ChecksSection"
 import { ReportContents } from "./reports/ReportContents"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { toast } from "../lib/toast"
-
-const DETAIL_REFRESH_INTERVAL = 15000
 
 type JsonObject = Record<string, unknown>
 
@@ -26,11 +28,17 @@ interface Summary {
 interface ReportDetailsProps {
   typeName: string
   reportName: string
-  cluster?: string
-  namespace?: string
+  cluster: string
+  namespace: string
   isSingleClusterMode?: boolean
   onClose: () => void
   shareUrl?: string
+}
+
+function describeError(error: Error): string {
+  if (error instanceof ApiError && error.status === 403) return "Access denied"
+  if (error instanceof ApiError && error.status === 503) return "Service unavailable"
+  return error.message
 }
 
 export function ReportDetails({
@@ -42,118 +50,19 @@ export function ReportDetails({
   onClose,
   shareUrl,
 }: ReportDetailsProps) {
-  const [report, setReport] = useState<Report | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string>()
-  const [errorStatus, setErrorStatus] = useState<number>()
+  const {
+    data: report,
+    error,
+    refetch,
+  } = useQuery(queries.report({ cluster, namespace, type: typeName, name: reportName }))
   const [copied, setCopied] = useState(false)
-  const requestGenerationRef = useRef(0)
-  const activeRequestRef = useRef<AbortController | null>(null)
 
-  const loadReport = useCallback(
-    (showLoading: boolean, replaceReport: boolean = false) => {
-      const generation = ++requestGenerationRef.current
-      activeRequestRef.current?.abort()
-      const controller = new AbortController()
-      activeRequestRef.current = controller
-      setError(undefined)
-      setErrorStatus(undefined)
-      if (showLoading) {
-        setLoading(true)
-      }
-      if (replaceReport) {
-        setReport(null)
-      }
-
-      api
-        .getReportDetails(cluster || "", namespace || "", typeName, reportName, controller.signal)
-        .then((data) => {
-          if (generation !== requestGenerationRef.current) return
-          setReport(data)
-          setLoading(false)
-        })
-        .catch((err) => {
-          if (err instanceof Error && err.name === "AbortError") return
-          if (generation !== requestGenerationRef.current) return
-          const message = err instanceof Error ? err.message : "Failed to fetch report details"
-          if (showLoading) {
-            setError(message)
-            setErrorStatus(err instanceof ApiError ? err.status : undefined)
-          } else {
-            // Background refresh failed; surface it without wiping the view.
-            toast(`Could not refresh report details: ${message}`, "error")
-          }
-          setLoading(false)
-        })
-        .finally(() => {
-          if (generation === requestGenerationRef.current) {
-            activeRequestRef.current = null
-          }
-        })
-    },
-    [cluster, namespace, typeName, reportName],
-  )
-
-  const handleRetry = useCallback(() => {
-    loadReport(true, false)
-  }, [loadReport])
-
+  // A failed refresh keeps the report on screen.
+  const refreshError = report && error?.message
   useEffect(() => {
-    let cancelled = false
-    void Promise.resolve().then(() => {
-      if (!cancelled) loadReport(true, true)
-    })
-
-    return () => {
-      cancelled = true
-      requestGenerationRef.current += 1
-      activeRequestRef.current?.abort()
-    }
-  }, [loadReport])
-
-  useEffect(() => {
-    const refresh = () => {
-      loadReport(false, false)
-    }
-
-    const runRefresh = () => {
-      refresh()
-    }
-
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        runRefresh()
-      }
-    }, DETAIL_REFRESH_INTERVAL)
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        runRefresh()
-      }
-    }
-
-    window.addEventListener("focus", runRefresh)
-    document.addEventListener("visibilitychange", handleVisibilityChange)
-
-    return () => {
-      requestGenerationRef.current += 1
-      activeRequestRef.current?.abort()
-      window.clearInterval(timer)
-      window.removeEventListener("focus", runRefresh)
-      document.removeEventListener("visibilitychange", handleVisibilityChange)
-    }
-  }, [loadReport])
-
-  // Handle ESC key to close
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose()
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [onClose])
+    if (refreshError)
+      toast.error(`Could not refresh report details: ${refreshError}`, { id: "report" })
+  }, [refreshError])
 
   const handleCopyLink = useCallback(() => {
     if (shareUrl) {
@@ -254,78 +163,56 @@ export function ReportDetails({
   }, [reportData])
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="relative max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl border bg-card shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        onPointerDownOutside={(event) => {
+          const target = event.detail.originalEvent.target
+          if (target instanceof Element && target.closest("[data-sonner-toaster]")) {
+            event.preventDefault()
+          }
+        }}
+        className="max-h-[90vh] max-w-4xl gap-0 overflow-hidden bg-card p-0 sm:rounded-2xl"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b bg-gradient-to-r from-card to-muted/30 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2 border-b bg-gradient-to-r from-card to-muted/30 py-2.5 pl-4 pr-12">
           <div className="flex min-w-0 items-center gap-2">
             <TypeIcon type={typeName} />
             <div className="min-w-0">
-              <h2 className="text-base font-semibold leading-tight">
+              <DialogTitle className="text-base leading-tight">
                 {reportTypeStyle(typeName).title}
-              </h2>
-              <p className="max-w-[400px] truncate text-xs text-muted-foreground">{reportName}</p>
+              </DialogTitle>
+              <DialogDescription className="truncate text-xs">{reportName}</DialogDescription>
             </div>
           </div>
-          <div className="flex flex-shrink-0 items-center gap-1.5">
-            {shareUrl && (
-              <Button
-                onClick={handleCopyLink}
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 px-2.5"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-green-500" />
-                    <span className="text-xs">Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="h-3.5 w-3.5" />
-                    <span className="text-xs">Share</span>
-                  </>
-                )}
-              </Button>
-            )}
-            <Button onClick={onClose} variant="ghost" size="icon" className="h-8 w-8 rounded-full">
-              <X className="h-4 w-4" />
+          {shareUrl && (
+            <Button
+              onClick={handleCopyLink}
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-2.5"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-green-500" />
+                  <span className="text-xs">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span className="text-xs">Share</span>
+                </>
+              )}
             </Button>
-          </div>
+          )}
         </div>
 
-        {/* Content */}
         <div className="scrollbar-thin max-h-[calc(90vh-56px)] overflow-y-auto p-4">
-          {loading && (
-            <div className="flex flex-col items-center justify-center py-12">
-              <Loader2 className="mb-3 h-8 w-8 animate-spin text-primary" />
-              <p className="text-sm text-muted-foreground">Loading report details...</p>
-            </div>
-          )}
-          {error && (
-            <div className="flex flex-col items-center justify-center py-12">
-              <div className="mb-3 rounded-full bg-destructive/10 p-3">
-                <X className="h-6 w-6 text-destructive" />
-              </div>
-              <div className="mb-3 text-sm font-medium text-destructive">
-                {errorStatus === 403
-                  ? "Access denied"
-                  : errorStatus === 503
-                    ? "Service unavailable"
-                    : `Error: ${error}`}
-              </div>
-              <Button onClick={handleRetry} size="sm">
-                Retry
-              </Button>
-            </div>
-          )}
-          {report && !loading && !error && (
+          {!report &&
+            (error ? (
+              <ErrorState message={describeError(error)} onRetry={() => void refetch()} />
+            ) : (
+              <LoadingState label="Loading report details..." />
+            ))}
+          {report && (
             <div className="space-y-3">
               {report.stale && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
@@ -351,7 +238,7 @@ export function ReportDetails({
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

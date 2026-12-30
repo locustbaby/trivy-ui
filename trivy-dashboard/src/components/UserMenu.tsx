@@ -1,9 +1,16 @@
-import { useRef } from "react"
-import { LogOut, UserRound, X } from "lucide-react"
+import { LogOut, UserRound } from "lucide-react"
 import { CLUSTER_SCOPED_NAMESPACE, type AuthMe, type Permission } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { cn } from "../lib/utils"
 import { Button } from "./ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "./ui/dialog"
 
 function describeNamespace(namespace: string): string {
   if (namespace === "*") return "All namespaces"
@@ -55,49 +62,33 @@ function PermissionTable({ permissions }: { permissions: Permission[] }) {
 }
 
 export function UserMenu({ user, onLogout }: { user: AuthMe; onLogout: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   return (
     <div className="flex items-center gap-1">
-      <Button
-        variant="outline"
-        size="sm"
-        className="min-w-0 flex-1 justify-start gap-2"
-        title="Show my access"
-        onClick={() => dialog.current?.showModal()}
-      >
-        <UserRound className="h-4 w-4 shrink-0" />
-        <span className="truncate">{user.username}</span>
-      </Button>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className="min-w-0 flex-1 justify-start gap-2"
+            title="Show my access"
+          >
+            <UserRound className="h-4 w-4 shrink-0" />
+            <span className="truncate">{user.username}</span>
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-w-2xl gap-0 bg-card p-0 sm:rounded-2xl">
+          <DialogHeader className="border-b py-3 pl-4 pr-10">
+            <DialogTitle className="text-base">My access</DialogTitle>
+            <DialogDescription className="break-words">
+              {[user.username, ...(user.groups ?? [])].join(", ")}
+            </DialogDescription>
+          </DialogHeader>
+          <PermissionTable permissions={user.permissions ?? []} />
+        </DialogContent>
+      </Dialog>
       <Button variant="outline" size="sm" aria-label="Sign out" title="Sign out" onClick={onLogout}>
         <LogOut className="h-4 w-4" />
       </Button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="access-title"
-        onClick={(event) => event.target === dialog.current && dialog.current.close()}
-        className="w-full max-w-2xl rounded-2xl border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
-      >
-        <header className="flex items-start justify-between gap-3 border-b py-3 pl-4 pr-2">
-          <div className="min-w-0">
-            <h2 id="access-title" className="font-semibold">
-              My access
-            </h2>
-            <p className="break-words text-muted-foreground">
-              {[user.username, ...(user.groups ?? [])].join(", ")}
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 rounded-full"
-            aria-label="Close"
-            onClick={() => dialog.current?.close()}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        </header>
-        <PermissionTable permissions={user.permissions ?? []} />
-      </dialog>
     </div>
   )
 }

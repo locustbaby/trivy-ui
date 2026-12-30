@@ -10,13 +10,13 @@ import {
   Server,
   Shield,
   Sun,
-  X,
   type LucideIcon,
 } from "lucide-react"
 import { getSeverityBadgeColor } from "@/lib/severity"
 import { cn } from "@/lib/utils"
 import { ALL_NAMESPACES } from "@/lib/useView"
 import { Combobox } from "./ui/combobox"
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet"
 import { CLUSTER_SCOPED_NAMESPACE, type Cluster, type NamespaceSummary } from "../api/client"
 import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from "react"
 
@@ -220,7 +220,7 @@ export function Sidebar({
   const sidebarContent = (
     <>
       {/* Logo Section */}
-      <div className="flex h-16 items-center justify-between border-b bg-gradient-to-r from-primary/10 to-purple-500/10 px-4">
+      <div className="flex h-16 items-center justify-between border-b bg-gradient-to-r from-primary/10 to-purple-500/10 pl-4 pr-10 md:pr-4">
         <button
           onClick={() => open(undefined)}
           className={cn(
@@ -263,13 +263,6 @@ export function Sidebar({
               className={cn("h-4 w-4 transition-transform", isCollapsed && "rotate-180")}
             />
           </button>
-          {/* Close button - mobile only */}
-          <button
-            onClick={() => setIsMobileOpen(false)}
-            className="rounded-lg p-1.5 transition-colors hover:bg-muted md:hidden"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
@@ -300,7 +293,7 @@ export function Sidebar({
                 options={clusterOptions}
                 value={selectedCluster}
                 onValueChange={(value) => onSelectCluster(value === "all" ? undefined : value)}
-                placeholder="Select cluster..."
+                label="Select cluster"
               />
             )}
           </div>
@@ -412,14 +405,6 @@ export function Sidebar({
         <Menu className="h-5 w-5" />
       </button>
 
-      {/* Mobile overlay */}
-      {isMobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 md:hidden"
-          onClick={() => setIsMobileOpen(false)}
-        />
-      )}
-
       {/* Desktop sidebar */}
       <div
         style={{ width: isCollapsed ? 64 : sidebarWidth }}
@@ -448,15 +433,16 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Mobile sidebar */}
-      <div
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col border-r bg-card shadow-xl transition-transform duration-300 md:hidden",
-          isMobileOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        {sidebarContent}
-      </div>
+      <Sheet open={isMobileOpen} onOpenChange={setIsMobileOpen}>
+        <SheetContent
+          side="left"
+          aria-describedby={undefined}
+          className="flex w-72 flex-col gap-0 bg-card p-0 md:hidden"
+        >
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          {sidebarContent}
+        </SheetContent>
+      </Sheet>
     </>
   )
 }

@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef } from "react"
+import { useInfiniteQuery } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
-import { api, type Report, type ReportListQuery, type ReportRef } from "../api/client"
+import { type Report, type ReportListQuery, type ReportRef } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
 import { summarizeReport } from "../lib/reportSummary"
 import { SEVERITIES, severityColumn } from "../lib/severity"
-import { usePolling } from "../lib/usePolling"
+import { queries } from "../lib/queries"
 import { cn, timeAgo } from "../lib/utils"
 import { SeverityCell } from "./ui/severity"
 import { EmptyState, ErrorState, LoadingState } from "./ui/state"
 import { TypeIcon } from "./ui/type-icon"
 
-const PAGE_SIZE = 50
 const ROW = "flex items-center gap-3 px-4"
 const TIME_COLUMN = "hidden w-20 shrink-0 text-right text-xs text-muted-foreground lg:block"
 
@@ -71,72 +71,57 @@ interface ReportsListProps {
 }
 
 export function ReportsList({ query, showNamespace, onSelectReport }: ReportsListProps) {
-  const queryKey = JSON.stringify(query)
-  const [extent, setExtent] = useState({ queryKey, pages: 1 })
-  const pages = extent.queryKey === queryKey ? extent.pages : 1
+  const {
+    data,
+    error,
+    refetch,
+    isPlaceholderData,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery(queries.reports(query))
   const endOfList = useRef<HTMLDivElement>(null)
 
-  // All loaded pages are read again on each refresh, so reports that move
-  // between pages are neither lost nor repeated.
-  const {
-    data: current,
-    error,
-    refresh,
-  } = usePolling(
-    queryKey,
-    useCallback(
-      async (signal: AbortSignal) => {
-        const request = JSON.parse(queryKey) as ReportsListProps["query"]
-        const responses = await Promise.all(
-          Array.from({ length: pages }, (_, index) =>
-            api.getReports({ ...request, page: index + 1, pageSize: PAGE_SIZE }, signal),
-          ),
-        )
-        const reports = new Map<string, Report>()
-        for (const report of responses.flatMap((response) => response.data)) {
-          reports.set(reportKey(report), report)
-        }
-        return { reports: [...reports.values()], total: responses[0].total, pages, showNamespace }
-      },
-      [queryKey, pages, showNamespace],
-    ),
+  // A report that moved between pages while they were read appears once.
+  const reports = useMemo(
+    () => [
+      ...new Map(
+        data?.pages.flatMap((page) => page.data).map((report) => [reportKey(report), report]),
+      ).values(),
+    ],
+    [data],
   )
 
-  // The last list stays, dimmed, until the next one arrives, so that changing a
-  // filter does not make the page jump.
-  const [latest, setLatest] = useState(current)
-  if (current && current !== latest) setLatest(current)
-  const data = current ?? latest
-
-  useEffect(() => {
-    if (pages > 1) refresh()
-  }, [pages, refresh])
-
-  const loadedPages = current?.pages ?? 0
-  const hasMore = current !== undefined && loadedPages * PAGE_SIZE < current.total
+  const loadMore = hasNextPage && !isFetchingNextPage && !isPlaceholderData
   useEffect(() => {
     const target = endOfList.current
-    if (!hasMore || !target) return
+    if (!loadMore || !target) return
     const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) setExtent({ queryKey, pages: loadedPages + 1 })
+      if (entries[0].isIntersecting) void fetchNextPage()
     })
     observer.observe(target)
     return () => observer.disconnect()
-  }, [hasMore, loadedPages, queryKey])
+  }, [loadMore, fetchNextPage])
 
-  if (!current && error) return <ErrorState message={error} onRetry={refresh} />
-  if (!data) return <LoadingState label="Loading reports..." />
-  if (data.total === 0) return <EmptyState>No reports match this selection</EmptyState>
+  if (!data) {
+    return error ? (
+      <ErrorState message={error.message} onRetry={() => void refetch()} />
+    ) : (
+      <LoadingState label="Loading reports..." />
+    )
+  }
+  const { total } = data.pages[0]
+  if (total === 0) return <EmptyState>No reports match this selection</EmptyState>
 
   return (
     <div
       className={cn(
         "rounded-2xl border bg-card shadow-sm transition-opacity",
-        !current && "opacity-50",
+        isPlaceholderData && "opacity-50",
       )}
     >
       <div className={cn(ROW, "border-b py-2.5 text-xs font-medium text-muted-foreground")}>
-        <span className="flex-1">{data.total.toLocaleString()} reports</span>
+        <span className="flex-1">{total.toLocaleString()} reports</span>
         {SEVERITIES.map((severity) => (
           <span key={severity} className={cn(severityColumn(severity), "capitalize")}>
             {severity}
@@ -145,16 +130,16 @@ export function ReportsList({ query, showNamespace, onSelectReport }: ReportsLis
         <span className={TIME_COLUMN}>Scanned</span>
       </div>
       <div className="divide-y">
-        {data.reports.map((report) => (
+        {reports.map((report) => (
           <ReportRow
             key={reportKey(report)}
             report={report}
-            showNamespace={data.showNamespace}
+            showNamespace={showNamespace}
             onSelect={onSelectReport}
           />
         ))}
       </div>
-      {hasMore && (
+      {hasNextPage && (
         <div ref={endOfList} className="flex justify-center py-6">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>

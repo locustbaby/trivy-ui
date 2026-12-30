@@ -1,7 +1,7 @@
-import * as React from "react"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { api } from "../api/client"
-import type { ClusterOverview, TrendRecord, Cluster } from "../api/client"
+import { useMemo, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import type { TrendRecord, Cluster } from "../api/client"
+import { queries } from "../lib/queries"
 import { Activity, ArrowUpRight, Server, Shield, ShieldCheck } from "lucide-react"
 import { TrendChart } from "./TrendChart"
 import { Panel, PanelRow } from "./ui/panel"
@@ -15,84 +15,37 @@ interface GlobalHubProps {
   userMenu?: ReactNode
 }
 
-function GlobalHubInternal({ clusters, onSelectCluster, userMenu }: GlobalHubProps) {
-  const [globalData, setGlobalData] = useState<ClusterOverview | null>(null)
-  const [globalTrends, setGlobalTrends] = useState<TrendRecord[]>([])
-  const [clusterTrends, setClusterTrends] = useState<Record<string, TrendRecord[]>>({})
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string>()
-  const [retryCount, setRetryCount] = useState(0)
-  const generationRef = useRef(0)
-  const clustersRef = useRef(clusters)
-  clustersRef.current = clusters
-  const clusterKey = clusters.map((cluster) => cluster.name).join("\x00")
-
-  useEffect(() => {
-    const generation = ++generationRef.current
-    const controller = new AbortController()
-    const load = async () => {
-      setLoading(true)
-      setError(undefined)
-      try {
-        const [ovData, trData] = await Promise.all([
-          api.getOverview(undefined, undefined, controller.signal),
-          api.getOverviewTrends(undefined, 30, controller.signal),
-        ])
-        if (generation !== generationRef.current) return
-        setGlobalData(ovData)
-        setGlobalTrends(trData.filter((point) => point.cluster === "" && !point.namespace))
-
-        if (generation === generationRef.current) {
-          const trendsMap: Record<string, TrendRecord[]> = {}
-          for (const clusterName of clustersRef.current.map((cluster) => cluster.name)) {
-            trendsMap[clusterName] = trData.filter(
-              (point) => point.cluster === clusterName && !point.namespace,
-            )
-          }
-          if (generation === generationRef.current) setClusterTrends(trendsMap)
-        }
-      } catch (e) {
-        if (!(e instanceof Error && e.name === "AbortError")) {
-          if (generation === generationRef.current) {
-            setError(e instanceof Error ? e.message : "Failed to load fleet overview")
-          }
-        }
-      } finally {
-        if (generation === generationRef.current) setLoading(false)
-      }
+export function GlobalHub({ clusters, onSelectCluster, userMenu }: GlobalHubProps) {
+  const overview = useQuery(queries.overview())
+  const trends = useQuery(queries.trends())
+  const trendsByCluster = useMemo(() => {
+    const byCluster = new Map<string, TrendRecord[]>()
+    for (const point of trends.data ?? []) {
+      if (point.namespace) continue
+      byCluster.set(point.cluster, [...(byCluster.get(point.cluster) ?? []), point])
     }
-    load()
-    return () => controller.abort()
-  }, [clusterKey, retryCount])
+    return byCluster
+  }, [trends.data])
 
-  const clusterHealth = useMemo(() => {
-    return new Map(
-      (globalData?.vulnerable_clusters || []).map((cluster) => [cluster.name, cluster]),
+  const error = overview.error ?? trends.error
+  if (!overview.data || !trends.data) {
+    return error ? (
+      <ErrorState
+        message={error.message}
+        onRetry={() => {
+          void overview.refetch()
+          void trends.refetch()
+        }}
+      />
+    ) : (
+      <LoadingState label="Loading Fleet Overview..." />
     )
-  }, [globalData?.vulnerable_clusters])
-
-  const miniTrends = useMemo(() => {
-    return Object.fromEntries(
-      Object.entries(clusterTrends).map(([name, trend]) => [
-        name,
-        trend.map((point) => ({ value: point.critical + point.high })),
-      ]),
-    ) as Record<string, { value: number }[]>
-  }, [clusterTrends])
-
-  const getMiniSparkline = (cname: string) => {
-    return miniTrends[cname] || []
   }
-
-  if (loading) return <LoadingState label="Loading Fleet Overview..." />
-  if (!globalData && error) {
-    return <ErrorState message={error} onRetry={() => setRetryCount((count) => count + 1)} />
-  }
-  if (!globalData) return null
+  const { severity_totals: totals, vulnerable_clusters: ranking = [] } = overview.data
 
   return (
     <div className="scrollbar-thin min-h-screen overflow-y-auto bg-gradient-to-br from-background via-background to-muted/20">
-      <div className="animate-in fade-in slide-in-from-bottom-4 mx-auto max-w-7xl space-y-6 p-6 duration-500 ease-out sm:p-8">
+      <div className="mx-auto max-w-7xl space-y-6 p-6 duration-500 ease-out animate-in fade-in slide-in-from-bottom-4 sm:p-8">
         {/* Header Section */}
         <header className="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3.5">
@@ -116,15 +69,15 @@ function GlobalHubInternal({ clusters, onSelectCluster, userMenu }: GlobalHubPro
           {userMenu}
         </header>
 
-        <SeverityCards totals={globalData.severity_totals} />
+        <SeverityCards totals={totals} />
 
         <div className="grid gap-5 lg:grid-cols-3">
           <Panel title="Fleet Trend (30 Days)" icon={Activity} className="lg:col-span-2">
-            <TrendChart points={globalTrends} />
+            <TrendChart points={trendsByCluster.get("") ?? []} />
           </Panel>
           <Panel title="Cluster Risk Ranking" icon={Server} detail={`${clusters.length} total`}>
             <div className="scrollbar-thin max-h-[280px] flex-1 space-y-2 overflow-y-auto pr-1">
-              {globalData.vulnerable_clusters?.map((cluster) => (
+              {ranking.map((cluster) => (
                 <PanelRow
                   key={cluster.name}
                   title={cluster.name}
@@ -151,10 +104,12 @@ function GlobalHubInternal({ clusters, onSelectCluster, userMenu }: GlobalHubPro
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {clusters.map((c) => {
-              const healthData = clusterHealth.get(c.name)
+              const healthData = ranking.find((cluster) => cluster.name === c.name)
               const crit = healthData?.critical || 0
               const high = healthData?.high || 0
-              const sparklineData = getMiniSparkline(c.name)
+              const sparklineData = (trendsByCluster.get(c.name) ?? []).map((point) => ({
+                value: point.critical + point.high,
+              }))
               const isHealthy = crit === 0 && high === 0
 
               return (
@@ -229,5 +184,3 @@ function GlobalHubInternal({ clusters, onSelectCluster, userMenu }: GlobalHubPro
     </div>
   )
 }
-
-export const GlobalHub = React.memo(GlobalHubInternal)

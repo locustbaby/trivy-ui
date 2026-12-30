@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo } from "react"
+import { lazy, Suspense, useEffect, useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle } from "lucide-react"
-import { api, CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
+import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
-import { usePolling } from "../lib/usePolling"
+import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
 import { CustomErrorPage } from "./CustomErrorPage"
 import { NamespacePage } from "./NamespacePage"
@@ -31,22 +32,10 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   const { view, update } = useView()
   const { cluster, namespaces: selectedNamespaces } = view
 
-  const clusters = usePolling("clusters", api.getClusters)
-  const types = usePolling(
-    `types:${cluster ?? ""}`,
-    useCallback((signal: AbortSignal) => api.getTypes(cluster, signal), [cluster]),
-  )
-  const overview = usePolling(
-    `overview:${cluster ?? ""}`,
-    useCallback((signal: AbortSignal) => api.getOverview(cluster, undefined, signal), [cluster]),
-  )
-  const namespaces = usePolling(
-    `namespaces:${cluster ?? ""}`,
-    useCallback(
-      (signal: AbortSignal) => (cluster ? api.getNamespaces(cluster, signal) : Promise.resolve([])),
-      [cluster],
-    ),
-  )
+  const clusters = useQuery(queries.clusters())
+  const types = useQuery(queries.types(cluster))
+  const overview = useQuery(queries.overview(cluster))
+  const namespaces = useQuery(queries.namespaces(cluster))
   const reportTypes = useMemo(() => sortReportTypes(types.data ?? []), [types.data])
   const namespaceNames = useMemo(
     () => (namespaces.data ?? []).map((namespace) => namespace.name).sort(),
@@ -79,7 +68,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   if (!clusters.data) {
     return clusters.error ? (
       <CustomErrorPage>
-        <ErrorState message={clusters.error} onRetry={clusters.refresh} />
+        <ErrorState message={clusters.error.message} onRetry={() => void clusters.refetch()} />
       </CustomErrorPage>
     ) : (
       <LoadingState label="Loading Trivy Dashboard..." />
@@ -101,7 +90,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
   const notice = stale && (
     <button
       type="button"
-      onClick={stale.refresh}
+      onClick={() => void stale.refetch()}
       className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
     >
       <AlertTriangle className="h-3.5 w-3.5" />
@@ -144,8 +133,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
                 reportTypes={reportTypes}
                 overview={overview.data}
                 notice={notice}
-                error={overview.error}
-                onRetry={overview.refresh}
+                error={overview.error?.message}
+                onRetry={() => void overview.refetch()}
                 onSelectNamespace={(name) =>
                   openPage({ namespaces: [name || CLUSTER_SCOPED_NAMESPACE] })
                 }

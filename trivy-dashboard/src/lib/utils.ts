@@ -5,14 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Request failed"
-}
-
-export function isAbort(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError"
-}
-
 const RELATIVE_TIME = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "narrow" })
 
 export function timeAgo(value: string): string {

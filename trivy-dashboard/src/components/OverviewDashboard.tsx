@@ -1,13 +1,13 @@
-import { useCallback, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { type ReactNode } from "react"
 import {
-  api,
   type ClusterOverview,
   type ReportRef,
   type ReportType,
   type TypeBreakdown,
 } from "../api/client"
 import { reportTypeStyle } from "../lib/reportTypes"
-import { usePolling } from "../lib/usePolling"
+import { queries } from "../lib/queries"
 import { cn } from "../lib/utils"
 import { TrendChart } from "./TrendChart"
 import { PageHeader } from "./ui/page-header"
@@ -89,10 +89,7 @@ export function OverviewDashboard({
   onSelectType,
   onSelectReport,
 }: OverviewDashboardProps) {
-  const trends = usePolling(
-    `trends:${cluster}`,
-    useCallback((signal: AbortSignal) => api.getOverviewTrends(cluster, 30, signal), [cluster]),
-  )
+  const trends = useQuery(queries.trends(cluster))
   if (!overview) return error ? <ErrorState message={error} onRetry={onRetry} /> : <LoadingState />
 
   const scannedTypes = reportTypes.filter((type) => overview.scan_types_breakdown[type.name])
@@ -110,7 +107,7 @@ export function OverviewDashboard({
           {trends.data ? (
             <TrendChart points={trends.data} />
           ) : trends.error ? (
-            <ErrorState message={trends.error} onRetry={trends.refresh} />
+            <ErrorState message={trends.error.message} onRetry={() => void trends.refetch()} />
           ) : (
             <LoadingState />
           )}

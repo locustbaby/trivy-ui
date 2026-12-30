@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { AlertTriangle, Search, X } from "lucide-react"
-import { api, CLUSTER_SCOPED_NAMESPACE, type ClusterOverview, type ReportType } from "../api/client"
-import { usePolling } from "../lib/usePolling"
+import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
+import { queries } from "../lib/queries"
 import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
 import { cn } from "../lib/utils"
 import { ReportsList } from "./ReportsList"
@@ -44,15 +45,11 @@ export function NamespacePage({
   const search = typed.from === view.search ? typed.search : view.search
   const setSearch = (value: string) => setTyped({ search: value, from: view.search })
 
-  const place = namespaces.join(",")
-  const stats = usePolling<ClusterOverview>(
-    `stats:${cluster}:${place}`,
-    useCallback(
-      (signal: AbortSignal) =>
-        api.getOverview(cluster, everywhere ? undefined : place.split(","), signal),
-      [cluster, place, everywhere],
-    ),
-  )
+  // The types of the last place stay until those of the next one are known.
+  const stats = useQuery({
+    ...queries.overview(cluster, everywhere ? undefined : namespaces),
+    placeholderData: keepPreviousData,
+  })
 
   useEffect(() => {
     if (search === view.search) return
@@ -61,13 +58,9 @@ export function NamespacePage({
   }, [search, view.search, onUpdate])
 
   // The operator installs every report type, also those whose scan is turned off.
-  // The types of the last place stay until those of the next one are known.
-  const [latest, setLatest] = useState(stats.data)
-  if (stats.data && stats.data !== latest) setLatest(stats.data)
-  const breakdown = stats.data?.scan_types_breakdown
-  const reported = (stats.data ?? latest)?.scan_types_breakdown
+  const reported = stats.data?.scan_types_breakdown
   const usedTypes = reportTypes.filter(({ name }) =>
-    reported ? reported[name] || view.types.includes(name) : stats.error !== undefined,
+    reported ? reported[name] || view.types.includes(name) : stats.isError,
   )
   const knownTypes = reportTypes.map((type) => type.name)
   const selectedTypes = view.types.filter((type) => knownTypes.includes(type))
@@ -125,7 +118,7 @@ export function NamespacePage({
 
       <TypeFilter
         types={usedTypes}
-        stats={everywhere ? undefined : breakdown}
+        stats={everywhere || stats.isPlaceholderData ? undefined : reported}
         selected={selectedTypes}
         onChange={(types) => onUpdate({ types })}
       />
