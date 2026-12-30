@@ -560,3 +560,18 @@ func TestQueryService_SortedRefIndexPagination(t *testing.T) {
 		cacheSvc.Delete(reportKey("cluster-1", "default", typ, name))
 	}
 }
+
+func TestWritePrivateAtomicCreatesMissingDirectories(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a", "b")
+	if err := writePrivateAtomic(filepath.Join(dir, "cache.json"), []byte("{}")); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("directory holds %v, %v; want only the snapshot", entries, err)
+	}
+	info, err := entries[0].Info()
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("snapshot mode = %v, %v", info.Mode(), err)
+	}
+}
