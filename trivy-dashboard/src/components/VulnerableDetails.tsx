@@ -1,12 +1,12 @@
 import { useState } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { ExternalLink, FileText, Link } from "lucide-react"
-import type { Focus, Grouping, ReportRef } from "../api/client"
+import type { Focus, Grouping, ReportRef, VulnerableQuery } from "../api/client"
 import { queries } from "../lib/queries"
 import { parseSafeUrl, severityBadge } from "../lib/severity"
 import { cn } from "../lib/utils"
 import { CopyButton } from "./CopyButton"
-import { GroupingSwitch } from "./GroupingSwitch"
+import { ListSwitch } from "./ListSwitch"
 import { Badge } from "./ui/badge"
 import { Button } from "./ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog"
@@ -16,14 +16,18 @@ interface VulnerableDetailsProps {
   focus: Focus
   /** Absent when all clusters are searched. */
   cluster?: string
+  /** The namespaces that are searched, absent for all. */
+  namespace?: string
   onClose: () => void
   onSelect: (focus: Focus) => void
   onSelectReport: (report: ReportRef) => void
 }
 
-function VulnerabilityHeader({ id, cluster }: { id: string; cluster?: string }) {
+type Place = Pick<VulnerableQuery, "cluster" | "namespace">
+
+function VulnerabilityHeader({ id, place }: { id: string; place: Place }) {
   const { data } = useInfiniteQuery(
-    queries.vulnerable("vulnerabilities", { cluster, vulnerability: id }),
+    queries.vulnerable("vulnerabilities", { ...place, vulnerability: id }),
   )
   const item = data?.pages[0].data[0]
   const link = item?.link ? parseSafeUrl(item.link) : null
@@ -60,14 +64,14 @@ function VulnerabilityHeader({ id, cluster }: { id: string; cluster?: string }) 
 
 function ImageHeader({
   image,
-  cluster,
+  place,
   onSelectReport,
 }: {
   image: string
-  cluster?: string
+  place: Place
   onSelectReport: (report: ReportRef) => void
 }) {
-  const { data } = useInfiniteQuery(queries.vulnerable("images", { cluster, image }))
+  const { data } = useInfiniteQuery(queries.vulnerable("images", { ...place, image }))
   const item = data?.pages[0].data[0]
   const usedBy = item?.used_by.join(", ")
   return (
@@ -94,10 +98,12 @@ function ImageHeader({
 export function VulnerableDetails({
   focus,
   cluster,
+  namespace,
   onClose,
   onSelect,
   onSelectReport,
 }: VulnerableDetailsProps) {
+  const place = { cluster, namespace }
   const options: Grouping[] = focus.image
     ? ["packages", "vulnerabilities"]
     : focus.package
@@ -118,9 +124,9 @@ export function VulnerableDetails({
       >
         <header className="flex shrink-0 items-center gap-3 border-b py-3 pl-4 pr-12 sm:pl-6">
           {focus.vulnerability ? (
-            <VulnerabilityHeader id={focus.vulnerability} cluster={cluster} />
+            <VulnerabilityHeader id={focus.vulnerability} place={place} />
           ) : focus.image ? (
-            <ImageHeader image={focus.image} cluster={cluster} onSelectReport={onSelectReport} />
+            <ImageHeader image={focus.image} place={place} onSelectReport={onSelectReport} />
           ) : (
             <div className="min-w-0">
               <DialogTitle className="truncate text-base leading-normal" title={focus.package}>
@@ -132,11 +138,11 @@ export function VulnerableDetails({
           <CopyButton value={window.location.href} label="Copy link" icon={Link} />
         </header>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6 [&_thead]:-top-4 sm:[&_thead]:-top-6">
-          <GroupingSwitch options={options} value={grouping} onChange={setGrouping} />
+          <ListSwitch options={options} value={grouping} onChange={setGrouping} />
           <VulnerableTable
             key={grouping}
             grouping={grouping}
-            query={{ cluster, ...focus }}
+            query={{ ...place, ...focus }}
             onSelect={onSelect}
           />
         </div>

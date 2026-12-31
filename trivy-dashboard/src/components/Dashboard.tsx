@@ -5,7 +5,14 @@ import { CLUSTER_SCOPED_NAMESPACE, type AuthMe } from "../api/client"
 import { sortReportTypes } from "../lib/reportTypes"
 import { lazyWithReload } from "../lib/lazyWithReload"
 import { queries } from "../lib/queries"
-import { ALL_NAMESPACES, reportLink, useView, type View } from "../lib/useView"
+import {
+  ALL_NAMESPACES,
+  isClusterLevel,
+  isNamed,
+  reportLink,
+  useView,
+  type View,
+} from "../lib/useView"
 import { AppSidebar } from "./AppSidebar"
 import { CustomErrorPage } from "./CustomErrorPage"
 import { NamespacePage } from "./NamespacePage"
@@ -30,10 +37,9 @@ const VulnerabilitiesPage = lazyWithReload(() =>
 const VulnerableDetails = lazyWithReload(() =>
   import("./VulnerableDetails").then((module) => ({ default: module.VulnerableDetails })),
 )
-const isClusterLevel = (namespaces?: string[]) => namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
 
 function pageTitle({ cluster, grouping, namespaces }: View, onlyCluster?: string): string {
-  if (grouping) return "Vulnerabilities"
+  if (grouping && !namespaces) return "Vulnerabilities"
   if (!cluster) return "All clusters"
   if (!namespaces) return onlyCluster ? "Overview" : cluster
   if (namespaces[0] === ALL_NAMESPACES) return "All namespaces"
@@ -96,8 +102,8 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
 
   const selectCluster = (name?: string) => update({ ...START, cluster: name })
 
-  // The selected types stay when moving between namespaces. Cluster-level
-  // reports have types of their own.
+  // The selected types and the list stay when moving between namespaces.
+  // Cluster-level reports have types of their own.
   const openPage = (target: Partial<Pick<View, "namespaces" | "types">>) => {
     const sameLevel =
       selectedNamespaces !== undefined &&
@@ -105,6 +111,12 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
       isClusterLevel(selectedNamespaces) === isClusterLevel(target.namespaces)
     update({
       ...START,
+      ...(isNamed(selectedNamespaces) &&
+        isNamed(target.namespaces) && {
+          grouping: view.grouping,
+          severities: view.severities,
+          fixableOnly: view.fixableOnly,
+        }),
       namespaces: target.namespaces,
       types: target.types ?? (sameLevel ? view.types : []),
     })
@@ -135,7 +147,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         risks={overview.data?.vulnerable_namespaces ?? []}
         selectedCluster={cluster}
         selectedNamespaces={selectedNamespaces}
-        vulnerabilitiesSelected={view.grouping !== undefined}
+        vulnerabilitiesSelected={view.grouping !== undefined && !selectedNamespaces}
         user={user}
         onLogout={onLogout}
         onSelectCluster={selectCluster}
@@ -153,7 +165,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
         </PageHeader>
         <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-4 p-4 md:p-6">
           <Suspense fallback={<LoadingState />}>
-            {view.grouping ? (
+            {view.grouping && !selectedNamespaces ? (
               <VulnerabilitiesPage view={view} grouping={view.grouping} onUpdate={update} />
             ) : !cluster ? (
               <FleetOverview
@@ -202,6 +214,7 @@ export function Dashboard({ user, onLogout }: DashboardProps) {
             key={JSON.stringify(view.focus)}
             focus={view.focus}
             cluster={cluster}
+            namespace={selectedNamespaces?.join(",")}
             onClose={() => update({ focus: undefined })}
             onSelect={(focus) => update({ focus })}
             onSelectReport={(report) => update({ report })}

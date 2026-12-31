@@ -146,6 +146,8 @@ export interface Focus {
 
 export interface VulnerableQuery extends Focus {
   cluster?: string
+  /** Names separated by commas, absent for all. */
+  namespace?: string
   search?: string
   severities?: string[]
   fixableOnly?: boolean
