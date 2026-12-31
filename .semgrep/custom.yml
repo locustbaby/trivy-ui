@@ -1,0 +1,68 @@
+rules:
+  - id: go-exec-command
+    languages: [go]
+    message: >-
+      Shell or subprocess execution detected in non-test Go code. Confirm this
+      is strictly required and does not accept untrusted input.
+    severity: WARNING
+    paths:
+      exclude:
+        - "**/*_test.go"
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command(...)
+          - pattern: exec.CommandContext(...)
+
+  - id: go-insecure-skip-verify
+    languages: [go]
+    message: >-
+      TLS certificate verification is disabled (InsecureSkipVerify: true).
+    severity: ERROR
+    paths:
+      exclude:
+        - "**/*_test.go"
+    pattern: |
+      &tls.Config{..., InsecureSkipVerify: true, ...}
+
+  - id: go-raw-outbound-http
+    languages: [go]
+    message: >-
+      Direct outbound network call detected. Review the destination host and
+      verify this cannot be used for SSRF or data exfiltration.
+    severity: WARNING
+    paths:
+      exclude:
+        - "**/*_test.go"
+    patterns:
+      - pattern-either:
+          - pattern: http.Get(...)
+          - pattern: http.Post(...)
+          - pattern: net.Dial(...)
+          - pattern: net.DialTimeout(...)
+
+  - id: ts-dangerous-eval
+    languages: [typescript, javascript]
+    message: >-
+      Dynamic code execution (eval / new Function) is disallowed.
+    severity: ERROR
+    paths:
+      exclude:
+        - "**/*.test.ts"
+        - "**/*.test.tsx"
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+
+  - id: ts-dangerously-set-inner-html
+    languages: [typescript, javascript]
+    message: >-
+      dangerouslySetInnerHTML detected outside the shadcn/ui chart helper.
+      Verify no untrusted report data can reach this sink.
+    severity: WARNING
+    paths:
+      exclude:
+        - "**/src/components/ui/chart.tsx"
+        - "**/*.test.ts"
+        - "**/*.test.tsx"
+    pattern: dangerouslySetInnerHTML
