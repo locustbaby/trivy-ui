@@ -7,13 +7,15 @@ import (
 
 // Finding is the part of a vulnerability that the lists across reports need.
 type Finding struct {
-	ID        string
-	Severity  string
-	Title     string
-	Package   string
-	Installed string
-	Fixed     string
-	Link      string
+	ID       string
+	Severity string
+	Title    string
+	Package  string
+	// The kind of package, such as npm or deb: different packages share a name.
+	PackageType string
+	Installed   string
+	Fixed       string
+	Link        string
 }
 
 // Findings are handles, because containers of one image repeat the same entries: each is held once in memory.
@@ -45,8 +47,18 @@ func readFindings(report map[string]interface{}) (Findings, bool) {
 		}
 		findings = append(findings, unique.Make(Finding{
 			ID: id, Severity: severity, Title: text("title"),
-			Package: text("resource"), Installed: text("installedVersion"), Fixed: text("fixedVersion"), Link: text("primaryLink"),
+			Package: text("resource"), PackageType: packageType(text("packagePURL")), Installed: text("installedVersion"), Fixed: text("fixedVersion"), Link: text("primaryLink"),
 		}))
 	}
 	return findings, true
+}
+
+// packageType reads "npm" from pkg:npm/tar@6.2.1, the form that https://github.com/package-url/purl-spec defines.
+func packageType(purl string) string {
+	name, isPURL := strings.CutPrefix(purl, "pkg:")
+	kind, _, found := strings.Cut(name, "/")
+	if !isPURL || !found {
+		return ""
+	}
+	return kind
 }

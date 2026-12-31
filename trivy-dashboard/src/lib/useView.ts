@@ -1,17 +1,24 @@
 import { useCallback, useMemo } from "react"
 import { useSearchParams } from "react-router-dom"
-import { CLUSTER_SCOPED_NAMESPACE, SORT_KEYS, type ReportRef, type ReportSort } from "../api/client"
+import {
+  CLUSTER_SCOPED_NAMESPACE,
+  SORT_KEYS,
+  type Focus,
+  type Grouping,
+  type ReportRef,
+  type ReportSort,
+} from "../api/client"
 
 export const ALL_NAMESPACES = "*"
 
-/** The pages that list something other than reports. */
-const PAGES = ["vulnerabilities", "images"] as const
-export type Page = (typeof PAGES)[number]
+/** The lists of the page of vulnerabilities. A package comes first: upgrading one can remove many vulnerabilities. */
+export const GROUPINGS: readonly Grouping[] = ["packages", "vulnerabilities", "images"]
 
 /** The page is described by the URL alone, so every view can be shared as a link. */
 export interface View {
   cluster?: string
-  page?: Page
+  /** The list on the page of vulnerabilities, absent on other pages. */
+  grouping?: Grouping
   /** Absent on the overview, ["*"] for all namespaces, ["_"] for cluster-level reports. */
   namespaces?: string[]
   /** Empty when all types are shown together. */
@@ -22,8 +29,8 @@ export interface View {
   report?: ReportRef
   severities: string[]
   fixableOnly: boolean
-  /** The ID of the open vulnerability. */
-  vulnerability?: string
+  /** The open vulnerability, package or image. */
+  focus?: Focus
 }
 
 const DEFAULT_SORT: ReportSort = { by: "critical", ascending: false }
@@ -31,6 +38,14 @@ const DEFAULT_SORT: ReportSort = { by: "critical", ascending: false }
 type ViewUpdate = Partial<Omit<View, "report">> & { report?: ReportRef | null }
 
 const split = (value: string | null) => value?.split(",").filter(Boolean) ?? []
+
+const FOCUS_KEYS = ["vulnerability", "package", "packageType", "image"] as const
+
+function readFocus(params: URLSearchParams): Focus | undefined {
+  const focus: Focus = {}
+  for (const key of FOCUS_KEYS) focus[key] = params.get(key) ?? undefined
+  return focus.vulnerability || focus.package || focus.image ? focus : undefined
+}
 
 function readView(params: URLSearchParams): View {
   const cluster = params.get("cluster") ?? undefined
@@ -48,10 +63,10 @@ function readView(params: URLSearchParams): View {
   const reportNamespace = params.get("reportNamespace") ?? namespaces[0] ?? ""
   return {
     cluster,
-    page: PAGES.find((page) => page === params.get("view")),
+    grouping: GROUPINGS.find((grouping) => grouping === params.get("view")),
     severities: split(params.get("severity")),
     fixableOnly: params.get("fixable") === "true",
-    vulnerability: params.get("vulnerability") ?? undefined,
+    focus: readFocus(params),
     namespaces: namespaces.length > 0 ? namespaces : undefined,
     types,
     search: params.get("search") ?? "",
@@ -76,13 +91,13 @@ function writeView(view: View): URLSearchParams {
   const params = new URLSearchParams()
   const set = (key: string, value: string | undefined) => value && params.set(key, value)
   set("cluster", view.cluster)
-  set("view", view.page)
+  set("view", view.grouping)
   set("namespace", view.namespaces?.join(","))
   set("type", view.types.join(","))
   set("search", view.search)
   set("severity", view.severities.join(","))
   set("fixable", view.fixableOnly ? "true" : undefined)
-  set("vulnerability", view.vulnerability)
+  for (const key of FOCUS_KEYS) set(key, view.focus?.[key])
   set("showAll", view.issuesOnly ? "false" : undefined)
   set("sort", view.sort.by === DEFAULT_SORT.by ? undefined : view.sort.by)
   set("order", view.sort.ascending ? "asc" : undefined)

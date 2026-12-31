@@ -125,7 +125,6 @@ export interface NamespaceSummary {
 export interface ClusterOverview {
   total_reports: number
   severity_totals: SeverityTotals
-  /** Vulnerabilities with every image counted once, however many containers run it. */
   /** Every vulnerability once, however many containers have it. */
   vulnerabilities: SeverityTotals & { fixable: SeverityTotals }
   scan_types_breakdown: Record<string, TypeBreakdown>
@@ -134,87 +133,77 @@ export interface ClusterOverview {
   vulnerable_namespaces?: NamespaceSummary[]
 }
 
-/** The place and text that the lists across reports are limited to. */
-export interface PlaceQuery {
+/** The lists of the same findings. */
+export type Grouping = "packages" | "vulnerabilities" | "images"
+
+/** One entry of a list, which limits the other lists to what belongs to it. */
+export interface Focus {
+  vulnerability?: string
+  package?: string
+  packageType?: string
+  image?: string
+}
+
+export interface VulnerableQuery extends Focus {
   cluster?: string
   search?: string
+  severities?: string[]
+  fixableOnly?: boolean
 }
 
-export interface VulnerabilityQuery extends PlaceQuery {
-  severities: string[]
-  fixableOnly: boolean
+interface Affected {
+  images: number
+  containers: number
+  /** Versions are named once the list is limited to one entry of another list. */
+  installed?: string[]
+  fixed?: string[]
 }
 
-export interface Vulnerability {
+export interface Vulnerability extends Affected {
   id: string
   severity: keyof SeverityTotals
   title?: string
   link?: string
   fixable: boolean
   packages: string[]
-  containers: number
-  images: number
 }
 
-export interface VulnerabilityPage extends PaginatedResponse<Vulnerability> {
-  /** Vulnerabilities by severity, before the severity filter. */
-  severities: SeverityTotals
+export interface VulnerablePackage extends Affected, SeverityTotals {
+  name: string
+  /** Such as npm or deb: different packages share a name. */
+  type?: string
+  fixable: SeverityTotals
 }
 
-export interface AffectedPackage {
-  report: ReportRef
-  resource_kind?: string
-  resource_name?: string
-  container?: string
-  image?: string
-  /** The image without its registry. */
-  image_name?: string
-  package: string
-  installed: string
-  fixed?: string
-}
-
-export interface VulnerabilityDetails extends Vulnerability {
-  affected: AffectedPackage[]
-}
-
-export interface ImageSummary extends SeverityTotals {
+export interface VulnerableImage extends Affected, SeverityTotals {
   image: string
   /** The image without its registry. */
   name?: string
-  digest?: string
   fixable: SeverityTotals
-  containers: number
   clusters: string[]
-  used_by?: string[]
+  used_by: string[]
   scanned_at?: string
   /** The newest report of the image. */
   report: ReportRef
 }
 
-const vulnerabilityParams = (query: VulnerabilityQuery) => {
-  const params = placeParams(query)
-  if (query.severities.length > 0) params.set("severity", query.severities.join(","))
-  if (query.fixableOnly) params.set("fixable", "true")
-  return params
+export interface VulnerableItems {
+  packages: VulnerablePackage
+  vulnerabilities: Vulnerability
+  images: VulnerableImage
 }
 
-const placeParams = ({ cluster, search }: PlaceQuery) => {
+export interface VulnerablePage<T> extends PaginatedResponse<T> {
+  /** Vulnerabilities by severity, before the severity filter. */
+  severities: SeverityTotals
+}
+
+const vulnerableParams = ({ severities, fixableOnly, ...exact }: VulnerableQuery) => {
   const params = new URLSearchParams()
-  if (cluster) params.set("cluster", cluster)
-  if (search) params.set("search", search)
+  for (const [key, value] of Object.entries(exact)) if (value) params.set(key, value)
+  if (severities?.length) params.set("severity", severities.join(","))
+  if (fixableOnly) params.set("fixable", "true")
   return params
-}
-
-const paged = (params: URLSearchParams, page: number, pageSize: number) => {
-  params.set("page", String(page))
-  params.set("pageSize", String(pageSize))
-  return params
-}
-
-const asCsv = (path: string, params: URLSearchParams) => {
-  params.set("format", "csv")
-  return `${API_BASE_URL}${path}?${params}`
 }
 
 export interface TrendRecord {
@@ -401,39 +390,24 @@ export const api = {
     return fetchApi<ClusterOverview>(`/api/v1/overview?${params}`, signal)
   },
 
-  getVulnerabilities: (
-    query: VulnerabilityQuery,
+  getVulnerable: <G extends Grouping>(
+    grouping: G,
+    query: VulnerableQuery,
     page: number,
     pageSize: number,
     signal?: AbortSignal,
-  ): Promise<VulnerabilityPage> =>
-    fetchApi(
-      `/api/v1/vulnerabilities?${paged(vulnerabilityParams(query), page, pageSize)}`,
-      signal,
-    ),
+  ): Promise<VulnerablePage<VulnerableItems[G]>> => {
+    const params = vulnerableParams(query)
+    params.set("page", String(page))
+    params.set("pageSize", String(pageSize))
+    return fetchApi(`/api/v1/${grouping}?${params}`, signal)
+  },
 
-  vulnerabilitiesCsvUrl: (query: VulnerabilityQuery) =>
-    asCsv("/api/v1/vulnerabilities", vulnerabilityParams(query)),
-
-  getVulnerability: (
-    id: string,
-    cluster?: string,
-    signal?: AbortSignal,
-  ): Promise<VulnerabilityDetails> =>
-    fetchApi(
-      `/api/v1/vulnerabilities/${encodeURIComponent(id)}?${placeParams({ cluster })}`,
-      signal,
-    ),
-
-  getImages: (
-    query: PlaceQuery,
-    page: number,
-    pageSize: number,
-    signal?: AbortSignal,
-  ): Promise<PaginatedResponse<ImageSummary>> =>
-    fetchApi(`/api/v1/images?${paged(placeParams(query), page, pageSize)}`, signal),
-
-  imagesCsvUrl: (query: PlaceQuery) => asCsv("/api/v1/images", placeParams(query)),
+  vulnerableCsvUrl: (grouping: Grouping, query: VulnerableQuery) => {
+    const params = vulnerableParams(query)
+    params.set("format", "csv")
+    return `${API_BASE_URL}/api/v1/${grouping}?${params}`
+  },
 
   getOverviewTrends: (
     cluster?: string,

@@ -12,7 +12,7 @@ func TestStripLargeFields_KeepsFindings(t *testing.T) {
 	object := &unstructured.Unstructured{Object: map[string]interface{}{"report": map[string]interface{}{
 		"summary": map[string]interface{}{"highCount": int64(1)},
 		"vulnerabilities": []interface{}{
-			map[string]interface{}{"vulnerabilityID": "CVE-2024-1", "severity": "HIGH", "resource": "openssl", "installedVersion": "1", "fixedVersion": "2", "description": "long"},
+			map[string]interface{}{"vulnerabilityID": "CVE-2024-1", "severity": "HIGH", "resource": "openssl", "packagePURL": "pkg:deb/debian/openssl@1", "installedVersion": "1", "fixedVersion": "2", "description": "long"},
 			map[string]interface{}{"vulnerabilityID": "CVE-2024-2", "severity": ""},
 			map[string]interface{}{"severity": "LOW"},
 		},
@@ -30,7 +30,7 @@ func TestStripLargeFields_KeepsFindings(t *testing.T) {
 	if len(report.Findings) != 2 {
 		t.Fatalf("%d findings, want 2", len(report.Findings))
 	}
-	want := Finding{ID: "CVE-2024-1", Severity: "high", Package: "openssl", Installed: "1", Fixed: "2"}
+	want := Finding{ID: "CVE-2024-1", Severity: "high", Package: "openssl", PackageType: "deb", Installed: "1", Fixed: "2"}
 	if got := report.Findings[0].Value(); got != want {
 		t.Errorf("finding = %+v, want %+v", got, want)
 	}

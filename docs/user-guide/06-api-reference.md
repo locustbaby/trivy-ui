@@ -19,9 +19,9 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 | `GET` | `/api/v1/report-types` | List discovered Trivy Operator report types | Public / Scoped |
 | `GET` | `/api/v1/reports` | List reports matching filter criteria (paginated) | Public / Scoped |
 | `GET` | `/api/v1/reports/{cluster}/{type}/{namespace}/{name}` | Get complete report details (on-demand K8s query) | Public / Scoped |
-| `GET` | `/api/v1/vulnerabilities` | Every vulnerability once, with the containers and images it affects (paginated) | Public / Scoped |
-| `GET` | `/api/v1/vulnerabilities/{id}` | The containers and packages that one vulnerability affects | Public / Scoped |
-| `GET` | `/api/v1/images` | Every scanned image once, with its counts and the workloads that run it (paginated) | Public / Scoped |
+| `GET` | `/api/v1/vulnerabilities` | Every vulnerability once, with the number of images it affects (paginated) | Public / Scoped |
+| `GET` | `/api/v1/packages` | Every package with vulnerabilities (paginated) | Public / Scoped |
+| `GET` | `/api/v1/images` | Every image with vulnerabilities and the workloads that run it (paginated) | Public / Scoped |
 | `GET` | `/api/v1/overview` | Aggregated severity counts, trends, and top workloads | Public / Scoped |
 | `POST` | `/api/v1/auth/login` | Authenticate with username and password | Public |
 | `GET` | `/api/v1/auth/oidc/login` | Redirect to the identity provider; `returnTo` is a local path | Public |
@@ -55,16 +55,17 @@ Every response includes an `X-Request-ID` header for tracing and correlation in 
 
 ---
 
-## Query Parameters for `/api/v1/vulnerabilities` and `/api/v1/images`
+## Query Parameters for `/api/v1/vulnerabilities`, `/api/v1/packages` and `/api/v1/images`
 
-| Parameter | Applies to | Description |
-|---|---|---|
-| `cluster`, `namespace` | both | Limit the place; namespaces are separated by commas |
-| `search` | both | Part of an image, workload, container or namespace; for vulnerabilities also of an ID, title or package |
-| `severity` | vulnerabilities | `critical`, `high`, `medium`, `low` or `unknown`, separated by commas |
-| `fixable` | vulnerabilities | `true` for those that a newer package version fixes |
-| `page`, `pageSize` | both | From 1; at most 200 per page |
-| `format` | both | `csv` for a file with every match |
+| Parameter | Description |
+|---|---|
+| `cluster`, `namespace` | Limit the place; namespaces are separated by commas |
+| `search` | Part of an ID, title, package, image, workload, container or namespace |
+| `severity` | `critical`, `high`, `medium`, `low` or `unknown`, separated by commas |
+| `fixable` | `true` for entries with a vulnerability that a newer package version fixes |
+| `vulnerability`, `package`, `packageType`, `image` | Exact names from another of these lists. The answer then also names the `installed` and `fixed` versions |
+| `page`, `pageSize` | From 1; at most 200 per page |
+| `format` | `csv` for a file with every match |
 
 ---
 

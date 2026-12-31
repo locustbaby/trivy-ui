@@ -7,7 +7,7 @@ page. Every view has its own URL, so any page can be bookmarked or shared.
 
 - The menu at the top switches between clusters and shows the state of their data. It is hidden when there is only one.
 - **Overview** shows the totals of the cluster.
-- **Vulnerabilities** and **Images** look across all reports. Without a cluster selected, they cover all clusters.
+- **Vulnerabilities** looks across all reports. Without a cluster selected, it covers all clusters.
 - **All namespaces** shows the reports of every namespace together.
 - **Cluster level** holds the reports that belong to no namespace: nodes, cluster roles and compliance.
 - **Namespaces** lists the namespaces that have reports, with the count of their worst severity. A filter
@@ -31,17 +31,24 @@ the top right sets a light or dark theme, or that of the system, and its colour.
 
 ![Vulnerabilities](../images/user-guide/vulnerabilities.png)
 
-Every vulnerability once, with the packages that have it and the number of containers and images it affects. Select one
-to see the images that have it, the workloads that run them and the version that fixes it, and from there open the
-report of an image. The filters choose vulnerabilities; the counts of a vulnerability stay the same. Filter by severity or
-**Fixable**. The search covers IDs, titles, packages, images, workloads and namespaces.
+The findings of all reports, each vulnerability counted once however many containers have it. The switch above the list
+shows them in three ways:
 
-## Images
+- **Packages**: what to upgrade. One package can bring many vulnerabilities into many images. Packages of different
+  kinds, such as npm and deb, are listed apart when they share a name.
+- **Vulnerabilities**: what a CVE affects and whether a newer version fixes it.
+- **Images**: what to rebuild, and the workloads that run it.
 
-Every scanned image once, with the workloads that run it. Select one to open its newest report.
+Select an entry to see what the other two lists hold for it, with the installed versions and those that fix it. Each
+entry there opens in the same way, so you can go from a package to a CVE to an image, and from an image to its newest
+report.
 
-**CSV** on both pages downloads everything that matches the filters: for vulnerabilities a row for each affected package
-of each container, for images a row for each image.
+Filter by severity or **Fixable**; the filters choose entries and do not change their counts. The search covers IDs,
+titles, packages, images, workloads and namespaces. **CSV** downloads everything that matches: for vulnerabilities a row
+for each affected package of each container, otherwise a row for each entry.
+
+Everybody sees only what the [access policy](02-authentication-and-access-control.md) lets them read, also in the counts
+and the download.
 
 ## Reports
 

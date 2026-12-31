@@ -12,7 +12,7 @@ A modern, high-performance web dashboard for visualizing, auditing, and analyzin
 ## Key Highlights
 
 - 🌐 **All clusters at a glance**: Findings by severity, the 30-day trend, and the clusters in order of risk.
-- 🔎 **Vulnerabilities and Images across Clusters**: See where a CVE is and which version fixes it, list every image once, and export both as CSV.
+- 🔎 **Vulnerabilities by package, CVE and image**: See which upgrade removes the most, what a CVE affects and which images to rebuild, across clusters and as CSV.
 - 🛡️ **Comprehensive Trivy Operator Support**: Automatically discovers all Trivy CRDs — Vulnerability, ConfigAudit, RBAC Assessment, Exposed Secrets, Infra Assessment, Compliance, and SBOM (including cluster-scoped variants).
 - 📊 **Organized by namespace**: Every kind of report for one namespace on one page; nodes, cluster roles and compliance have a page of their own.
 - 🗂️ **Shareable views**: Every page, filter and report has its own URL, with keyboard and mobile support.
