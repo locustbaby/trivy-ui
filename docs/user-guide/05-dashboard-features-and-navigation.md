@@ -36,7 +36,7 @@ shows them in three ways:
 
 - **Packages**: what to upgrade. One package can bring many vulnerabilities into many images. Packages of different
   kinds, such as npm and deb, are listed apart when they share a name.
-- **Vulnerabilities**: what a CVE affects and whether a newer version fixes it.
+- **CVEs**: what a vulnerability affects and whether a newer version fixes it.
 - **Images**: what to rebuild, and the workloads that run it.
 
 Select an entry to see what the other two lists hold for it, with the installed versions and those that fix it. Each
@@ -53,6 +53,10 @@ and the download.
 ## Reports
 
 ![Reports](../images/user-guide/reports-dashboard.png)
+
+A namespace opens with its reports: which workload has a problem. Switch to **Packages** or **CVEs** for the same lists as
+on the page of [vulnerabilities](#vulnerabilities), limited to this namespace: what to upgrade. An entry opened there
+also stays within the namespace, and the list stays when you select another namespace.
 
 The buttons above the list are the report types found in this place, with their critical and high findings. Select one
 or more to narrow the list; with none selected, all types are shown together. **Issues only** hides reports without

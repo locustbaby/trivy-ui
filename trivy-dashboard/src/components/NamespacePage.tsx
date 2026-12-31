@@ -1,15 +1,24 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { TriangleAlert } from "lucide-react"
-import { CLUSTER_SCOPED_NAMESPACE, type ReportType } from "../api/client"
+import type { ReportType } from "../api/client"
 import { queries } from "../lib/queries"
 import { useSearchText } from "../lib/useSearchText"
-import { ALL_NAMESPACES, type useView, type View } from "../lib/useView"
+import {
+  ALL_NAMESPACES,
+  isClusterLevel,
+  isNamed,
+  NAMESPACE_GROUPINGS,
+  type useView,
+  type View,
+} from "../lib/useView"
 import { PRESSED } from "../lib/utils"
+import { ListSwitch } from "./ListSwitch"
 import { ReportsList } from "./ReportsList"
 import { TypeFilter } from "./TypeFilter"
 import { SearchInput } from "./SearchInput"
 import { EmptyState, LoadingState } from "./States"
 import { Toggle } from "./ui/toggle"
+import { VulnerableList } from "./VulnerableList"
 
 interface NamespacePageProps {
   cluster: string
@@ -20,7 +29,7 @@ interface NamespacePageProps {
   onUpdate: ReturnType<typeof useView>["update"]
 }
 
-export function NamespacePage({
+function NamespaceReports({
   cluster,
   namespaces,
   view,
@@ -28,7 +37,6 @@ export function NamespacePage({
   loading,
   onUpdate,
 }: NamespacePageProps) {
-  const clusterLevel = namespaces[0] === CLUSTER_SCOPED_NAMESPACE
   const everywhere = namespaces[0] === ALL_NAMESPACES
   const [search, setSearch] = useSearchText(view.search, onUpdate)
 
@@ -84,7 +92,7 @@ export function NamespacePage({
           query={{
             cluster,
             types: shownTypes,
-            namespaces: everywhere || clusterLevel ? undefined : namespaces,
+            namespaces: everywhere || isClusterLevel(namespaces) ? undefined : namespaces,
             search: view.search,
             issuesOnly: view.issuesOnly,
             sort: view.sort,
@@ -93,6 +101,32 @@ export function NamespacePage({
           showNamespace={everywhere || namespaces.length > 1}
           onSelectReport={(report) => onUpdate({ report })}
         />
+      )}
+    </>
+  )
+}
+
+/** The reports of a place. Chosen namespaces also list what to upgrade and the vulnerabilities themselves. */
+export function NamespacePage(props: NamespacePageProps) {
+  const { namespaces, view, onUpdate } = props
+  return (
+    <>
+      {isNamed(namespaces) && (
+        <ListSwitch
+          options={["reports", ...NAMESPACE_GROUPINGS]}
+          value={view.grouping ?? "reports"}
+          onChange={(list) => {
+            const grouping = list === "reports" ? undefined : list
+            // The search of reports covers other fields than that of vulnerabilities.
+            const search = grouping && view.grouping ? view.search : ""
+            onUpdate({ grouping, search })
+          }}
+        />
+      )}
+      {view.grouping ? (
+        <VulnerableList view={view} grouping={view.grouping} onUpdate={onUpdate} />
+      ) : (
+        <NamespaceReports {...props} />
       )}
     </>
   )

@@ -13,11 +13,20 @@ export const ALL_NAMESPACES = "*"
 
 /** The lists of the page of vulnerabilities. A package comes first: upgrading one can remove many vulnerabilities. */
 export const GROUPINGS: readonly Grouping[] = ["packages", "vulnerabilities", "images"]
+/** Within a namespace, the reports already name the images. */
+export const NAMESPACE_GROUPINGS: readonly Grouping[] = ["packages", "vulnerabilities"]
+
+export const isClusterLevel = (namespaces?: string[]) =>
+  namespaces?.[0] === CLUSTER_SCOPED_NAMESPACE
+
+/** Whether namespaces are chosen by name, not all of them or the cluster level. */
+export const isNamed = (namespaces?: string[]) =>
+  namespaces !== undefined && namespaces[0] !== ALL_NAMESPACES && !isClusterLevel(namespaces)
 
 /** The page is described by the URL alone, so every view can be shared as a link. */
 export interface View {
   cluster?: string
-  /** The list on the page of vulnerabilities, absent on other pages. */
+  /** The list of vulnerabilities, of the chosen namespaces or on a page of its own. Absent on other pages. */
   grouping?: Grouping
   /** Absent on the overview, ["*"] for all namespaces, ["_"] for cluster-level reports. */
   namespaces?: string[]
@@ -61,9 +70,11 @@ function readView(params: URLSearchParams): View {
   // Only a page across all clusters names the cluster of the report.
   const reportCluster = params.get("reportCluster") ?? cluster
   const reportNamespace = params.get("reportNamespace") ?? namespaces[0] ?? ""
+  const groupings =
+    namespaces.length === 0 ? GROUPINGS : isNamed(namespaces) ? NAMESPACE_GROUPINGS : []
   return {
     cluster,
-    grouping: GROUPINGS.find((grouping) => grouping === params.get("view")),
+    grouping: groupings.find((grouping) => grouping === params.get("view")),
     severities: split(params.get("severity")),
     fixableOnly: params.get("fixable") === "true",
     focus: readFocus(params),
